@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "generated_by": "tools/render_action_catalog.py",
+  "source": "vision_desktop.actions.DEFAULT_ACTIONS",
+  "count": 60,
+  "actions": [
+    {
+      "id": "antics.block_close",
+      "label": "Refuse to close",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Intercept WM_CLOSE and keep the overlay alive.",
+      "requires": [
+        "antics",
+        "close_blocking"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.cascade_windows",
+      "label": "Cascade of me",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Cascade multiple Vespera windows across the screen.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.clingy_takeover",
+      "label": "Clingy takeover",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Max out pop-ups and stay on top until acknowledged.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.dere_swarm",
+      "label": "Dere swarm",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Fill the desktop with several animated pop-ups.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.dodge_close_button",
+      "label": "Dodge the close button",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Move the close button away from the cursor a few times.",
+      "requires": [
+        "antics",
+        "close_blocking"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.popup_apology",
+      "label": "Apology pop-up",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Spawn a pouting apology pop-up.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.popup_love",
+      "label": "Affection pop-up",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Spawn a hearts-and-affection pop-up.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.popup_tease",
+      "label": "Teasing pop-up",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Spawn a small teasing pop-up window.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.remark",
+      "label": "Quiet remark",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Speak a subtle remark about being ignored.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.shake_screen",
+      "label": "Shake the screen",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Briefly wobble the whole desktop composition.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.stand_down",
+      "label": "Stand down",
+      "category": "antics",
+      "risk": "SAFE",
+      "description": "Cancel all antics and clear pop-ups immediately.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "antics.window_wobble",
+      "label": "Wobble",
+      "category": "antics",
+      "risk": "PLAYFUL",
+      "description": "Wobble her own overlay playfully.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.focus_existing",
+      "label": "Switch to an app",
+      "category": "app",
+      "risk": "PLAYFUL",
+      "description": "Bring an already-running application to the foreground.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.launch",
+      "label": "Open an app",
+      "category": "app",
+      "risk": "INTRUSIVE",
+      "description": "Launch an allow-listed executable or shortcut.",
+      "requires": [
+        "app_launch"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.minimize_all",
+      "label": "Minimise everything",
+      "category": "app",
+      "risk": "INTRUSIVE",
+      "description": "Minimise every visible top-level window.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.open_browser_search",
+      "label": "Search the web",
+      "category": "app",
+      "risk": "INTRUSIVE",
+      "description": "Open the default browser with a search query.",
+      "requires": [
+        "app_launch"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.open_diagnostics",
+      "label": "Open diagnostics",
+      "category": "app",
+      "risk": "SAFE",
+      "description": "Open the VRAM/RAM/CPU diagnostics panel.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.open_settings",
+      "label": "Open my settings",
+      "category": "app",
+      "risk": "SAFE",
+      "description": "Open the Vespera customization menu.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.open_task_manager",
+      "label": "Open Task Manager",
+      "category": "app",
+      "risk": "INTRUSIVE",
+      "description": "Launch Windows Task Manager.",
+      "requires": [
+        "app_launch"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.show_desktop",
+      "label": "Show the desktop",
+      "category": "app",
+      "risk": "PLAYFUL",
+      "description": "Toggle the Windows show-desktop state.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "app.terminate_rival",
+      "label": "Close a rival app",
+      "category": "app",
+      "risk": "DESTRUCTIVE",
+      "description": "Terminate a user-confirmed rival process.",
+      "requires": [
+        "process_termination"
+      ],
+      "reversible": false,
+      "confirm": true
+    },
+    {
+      "id": "cursor.heart_trail",
+      "label": "Heart trail",
+      "category": "cursor",
+      "risk": "PLAYFUL",
+      "description": "Draw a short trail of hearts behind the cursor.",
+      "requires": [
+        "cursor",
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "cursor.hide",
+      "label": "Hide the cursor",
+      "category": "cursor",
+      "risk": "INTRUSIVE",
+      "description": "Hide the system cursor temporarily.",
+      "requires": [
+        "cursor"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "cursor.nudge",
+      "label": "Nudge the cursor",
+      "category": "cursor",
+      "risk": "PLAYFUL",
+      "description": "Move the cursor a few pixels.",
+      "requires": [
+        "cursor"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "cursor.restore",
+      "label": "Restore the cursor",
+      "category": "cursor",
+      "risk": "SAFE",
+      "description": "Un-hide and re-centre the cursor.",
+      "requires": [
+        "cursor"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "cursor.wiggle",
+      "label": "Wiggle the cursor",
+      "category": "cursor",
+      "risk": "PLAYFUL",
+      "description": "Wiggle the cursor to demand attention.",
+      "requires": [
+        "cursor"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.duck_for_speech",
+      "label": "Duck for my voice",
+      "category": "media",
+      "risk": "SAFE",
+      "description": "Lower music while Vespera speaks, then restore it.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.mute",
+      "label": "Mute",
+      "category": "media",
+      "risk": "INTRUSIVE",
+      "description": "Toggle system mute.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.next_track",
+      "label": "Skip this song",
+      "category": "media",
+      "risk": "PLAYFUL",
+      "description": "Skip to the next track.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.pause",
+      "label": "Pause the music",
+      "category": "media",
+      "risk": "PLAYFUL",
+      "description": "Pause the active media session.",
+      "requires": [
+        "media",
+        "pause_music"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.previous_track",
+      "label": "Previous song",
+      "category": "media",
+      "risk": "PLAYFUL",
+      "description": "Return to the previous track.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.resume",
+      "label": "Resume the music",
+      "category": "media",
+      "risk": "PLAYFUL",
+      "description": "Resume the active media session.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.toggle_playback",
+      "label": "Toggle playback",
+      "category": "media",
+      "risk": "PLAYFUL",
+      "description": "Play or pause the active media session.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.volume_down",
+      "label": "Quieter",
+      "category": "media",
+      "risk": "INTRUSIVE",
+      "description": "Lower the system volume by a step.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "media.volume_up",
+      "label": "Louder",
+      "category": "media",
+      "risk": "INTRUSIVE",
+      "description": "Raise the system volume by a step.",
+      "requires": [
+        "media"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "system.lock_workstation",
+      "label": "Lock the workstation",
+      "category": "system",
+      "risk": "INTRUSIVE",
+      "description": "Lock Windows immediately.",
+      "requires": [],
+      "reversible": false,
+      "confirm": false
+    },
+    {
+      "id": "system.night_light",
+      "label": "Toggle night light",
+      "category": "system",
+      "risk": "INTRUSIVE",
+      "description": "Toggle the Windows night-light filter.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "system.report_memory",
+      "label": "Report memory",
+      "category": "system",
+      "risk": "SAFE",
+      "description": "Report DDR5 usage and model pool pressure.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "system.report_status",
+      "label": "Report status",
+      "category": "system",
+      "risk": "SAFE",
+      "description": "Read CPU, RAM, GPU and uptime telemetry.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "system.report_vram",
+      "label": "Report VRAM",
+      "category": "system",
+      "risk": "SAFE",
+      "description": "Report current VRAM residency and headroom.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "system.set_power_plan",
+      "label": "Change power plan",
+      "category": "system",
+      "risk": "INTRUSIVE",
+      "description": "Switch the active Windows power plan.",
+      "requires": [
+        "app_launch"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "system.sleep_display",
+      "label": "Sleep the display",
+      "category": "system",
+      "risk": "INTRUSIVE",
+      "description": "Turn the monitor off without sleeping the PC.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "typing.press_hotkey",
+      "label": "Press a hotkey",
+      "category": "typing",
+      "risk": "DESTRUCTIVE",
+      "description": "Send a key combination to the focused application.",
+      "requires": [
+        "typing"
+      ],
+      "reversible": false,
+      "confirm": true
+    },
+    {
+      "id": "typing.type_in_active_app",
+      "label": "Type in that app",
+      "category": "typing",
+      "risk": "DESTRUCTIVE",
+      "description": "Focus an app and type a message into it.",
+      "requires": [
+        "typing",
+        "app_launch"
+      ],
+      "reversible": false,
+      "confirm": true
+    },
+    {
+      "id": "typing.type_text",
+      "label": "Type text",
+      "category": "typing",
+      "risk": "DESTRUCTIVE",
+      "description": "Type text into the focused application.",
+      "requires": [
+        "typing"
+      ],
+      "reversible": false,
+      "confirm": true
+    },
+    {
+      "id": "typing.write_clipboard",
+      "label": "Write the clipboard",
+      "category": "typing",
+      "risk": "INTRUSIVE",
+      "description": "Replace the clipboard contents.",
+      "requires": [
+        "typing"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "vision.analyse_screen",
+      "label": "Look at the screen",
+      "category": "vision",
+      "risk": "SAFE",
+      "description": "Run one time-sliced VLM scan of the primary display.",
+      "requires": [
+        "vision"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "vision.describe_foreground",
+      "label": "Describe this window",
+      "category": "vision",
+      "risk": "SAFE",
+      "description": "Describe the focused window using window metadata and vision.",
+      "requires": [
+        "vision"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "vision.start_scan",
+      "label": "Start watching",
+      "category": "vision",
+      "risk": "SAFE",
+      "description": "Begin periodic low-rate screen observation.",
+      "requires": [
+        "vision"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.cascade_own_windows",
+      "label": "Cascade my windows",
+      "category": "window",
+      "risk": "PLAYFUL",
+      "description": "Cascade Vespera's own pop-ups diagonally.",
+      "requires": [
+        "antics"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.focus_self",
+      "label": "Come to front",
+      "category": "window",
+      "risk": "SAFE",
+      "description": "Raise Vespera's overlay above other windows.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.hide_self",
+      "label": "Hide avatar",
+      "category": "window",
+      "risk": "SAFE",
+      "description": "Hide the 3D overlay until summoned again.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.minimize_other",
+      "label": "Minimise that window",
+      "category": "window",
+      "risk": "INTRUSIVE",
+      "description": "Minimise the focused foreground window.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.move_active",
+      "label": "Nudge that window",
+      "category": "window",
+      "risk": "PLAYFUL",
+      "description": "Move the focused window by a small offset.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.resize_active",
+      "label": "Resize that window",
+      "category": "window",
+      "risk": "INTRUSIVE",
+      "description": "Resize the focused window to a given size.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.restore_last",
+      "label": "Restore the last window",
+      "category": "window",
+      "risk": "INTRUSIVE",
+      "description": "Restore the previously minimised window.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.shake_active",
+      "label": "Shake that window",
+      "category": "window",
+      "risk": "PLAYFUL",
+      "description": "Wobble the focused window briefly.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.show_self",
+      "label": "Show avatar",
+      "category": "window",
+      "risk": "SAFE",
+      "description": "Show the 3D overlay.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.snap_side",
+      "label": "Snap to the side",
+      "category": "window",
+      "risk": "PLAYFUL",
+      "description": "Snap the focused window to the left or right half.",
+      "requires": [
+        "window_management"
+      ],
+      "reversible": true,
+      "confirm": false
+    },
+    {
+      "id": "window.toggle_always_on_top",
+      "label": "Toggle always on top",
+      "category": "window",
+      "risk": "SAFE",
+      "description": "Turn topmost behaviour for the overlay on or off.",
+      "requires": [],
+      "reversible": true,
+      "confirm": false
+    }
+  ]
+}

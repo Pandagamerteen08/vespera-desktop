@@ -1,0 +1,133 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (x.y.z)"
+        required: true
+        default: "0.1.0"
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and publish Vespera_Setup.exe
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install pyinstaller huggingface_hub
+
+      - name: Lint
+        run: python -m ruff check .
+
+      - name: Test
+        run: python -m pytest -q
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup --yes --no-progress
+
+      - name: Set up Godot 4.3 with export templates
+        uses: chickensoft-games/setup-godot@v1
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export transparent 3D overlay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path 'avatar_3d/host/export_presets.cfg')) {
+            throw 'avatar_3d/host/export_presets.cfg is missing; cannot export VesperaOverlay.exe.'
+          }
+          New-Item -ItemType Directory -Force -Path 'avatar_3d/host/build' | Out-Null
+          godot --version
+          godot --headless --path avatar_3d/host --export-release 'Windows Desktop' 'build/VesperaOverlay.exe'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Godot export failed with exit code $LASTEXITCODE."
+          }
+          if (-not (Test-Path 'avatar_3d/host/build/VesperaOverlay.exe')) {
+            throw 'Godot export completed without producing VesperaOverlay.exe.'
+          }
+
+      - name: Resolve release version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $version = '${{ inputs.version }}'
+          }
+          else {
+            $version = '${{ github.ref_name }}'.TrimStart('v')
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version '$version' is not a valid x.y.z release version."
+          }
+          "VESPERA_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building Vespera $version"
+
+      - name: Build installer
+        shell: pwsh
+        run: ./installer/build_setup.ps1 -Version $env:VESPERA_VERSION -SkipTests
+
+      - name: Stage artifacts and checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -LiteralPath 'installer/output/Vespera_Setup.exe' -Destination dist -Force
+          Copy-Item -LiteralPath 'avatar_3d/host/build/VesperaOverlay.exe' -Destination dist -Force
+          $lines = @()
+          foreach ($name in @('Vespera_Setup.exe', 'VesperaOverlay.exe')) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path 'dist' $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += ($hash + '  ' + $name)
+          }
+          $lines | Set-Content -LiteralPath 'dist/SHA256SUMS.txt' -Encoding ascii
+          Get-ChildItem -LiteralPath dist | ForEach-Object { Write-Host ("  " + $_.Name + "  " + $_.Length + " bytes") }
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vespera-${{ env.VESPERA_VERSION }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Vespera ${{ env.VESPERA_VERSION }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/Vespera_Setup.exe
+            dist/VesperaOverlay.exe
+            dist/SHA256SUMS.txt

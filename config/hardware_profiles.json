@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "generated_for": "Vespera 0.1.0",
+  "notes": [
+    "Every budget in this file is enforced by core.vram.VRAMScheduler and core.pacing.FramePacingGovernor.",
+    "Model files are never committed to Git; installer/models.json maps these entries to download URLs and SHA-256 digests.",
+    "A null sha256 means the digest must be filled in by the release engineer before a public build is signed."
+  ],
+  "profiles": {
+    "tier_1_16gb_8vram": {
+      "label": "Laptop baseline — 16 GB DDR5 / 8 GB VRAM",
+      "requires": { "system_ram_gb": 16, "vram_mb": 6144 },
+      "system_ram_gb": 16,
+      "vram_total_mb": 8192,
+      "vram_ceiling_mb": 7350,
+      "vram_headroom_mb": 842,
+      "ddr5_model_pool_mb": 2600,
+      "disk": {
+        "primary_root": "C:\\",
+        "install_dir": "C:\\Vespera",
+        "data_dir": "C:\\Vespera\\data",
+        "min_free_gb": 25,
+        "cold_storage_letters": ["D:", "E:", "F:"]
+      },
+      "render": {
+        "resolution_options": ["720p", "1080p", "1440p"],
+        "default_resolution": "1080p",
+        "fps_options": [30, 60, 120],
+        "default_fps": 60,
+        "downshift_fps": 30,
+        "always_on_top": true,
+        "click_through_alpha": true
+      },
+      "residency_mb": {
+        "avatar_3d": [900, 1150],
+        "brain_llm": [4400, 4850],
+        "voice_stt": [450, 680],
+        "voice_tts": [650, 900],
+        "vision_vlm": [1300, 1500],
+        "embeddings_vad": [0, 0]
+      },
+      "models": {
+        "llm": {
+          "name": "qwen2.5-7b-instruct",
+          "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+          "runtime": "llama.cpp-cuda",
+          "quant": "Q4_K_M",
+          "context": 8192,
+          "kv_cache": "q8_0",
+          "source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF",
+          "sha256": null,
+          "vram_mb": [4400, 4850]
+        },
+        "stt": {
+          "name": "faster-whisper-small",
+          "file": "faster-whisper-small-int8",
+          "runtime": "faster-whisper-cuda",
+          "quant": "int8_float16",
+          "context": null,
+          "source": "https://huggingface.co/Systran/faster-whisper-small",
+          "sha256": null,
+          "vram_mb": [450, 680]
+        },
+        "tts": {
+          "name": "xtts-v2-multilingual",
+          "file": "xtts-v2",
+          "runtime": "coqui-tts",
+          "quant": "fp16",
+          "context": null,
+          "source": "https://huggingface.co/coqui/XTTS-v2",
+          "sha256": null,
+          "vram_mb": [650, 900]
+        },
+        "vlm": {
+          "name": "qwen2.5-vl-3b-instruct",
+          "file": "Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf",
+          "runtime": "llama.cpp-multimodal",
+          "quant": "Q4_K_M",
+          "context": 4096,
+          "source": "https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF",
+          "sha256": null,
+          "vram_mb": [1300, 1500],
+          "time_sliced": true
+        },
+        "embeddings": {
+          "name": "paraphrase-multilingual-MiniLM-L12-v2",
+          "file": "paraphrase-multilingual-MiniLM-L12-v2.onnx",
+          "runtime": "onnxruntime-cpu",
+          "quant": "int8",
+          "source": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          "sha256": null,
+          "vram_mb": [0, 0]
+        },
+        "vad": {
+          "name": "silero-vad-v5",
+          "file": "silero_vad.onnx",
+          "runtime": "onnxruntime-cpu",
+          "quant": null,
+          "source": "https://github.com/snakers4/silero-vad",
+          "sha256": null,
+          "vram_mb": [0, 0]
+        }
+      }
+    },
+    "tier_2_32gb_8vram": {
+      "label": "32 GB DDR5 upgrade — warm model pool, no disk stalls",
+      "requires": { "system_ram_gb": 32, "vram_mb": 6144 },
+      "system_ram_gb": 32,
+      "vram_total_mb": 8192,
+      "vram_ceiling_mb": 7350,
+      "vram_headroom_mb": 842,
+      "ddr5_model_pool_mb": 9000,
+      "disk": {
+        "primary_root": "C:\\",
+        "install_dir": "C:\\Vespera",
+        "data_dir": "C:\\Vespera\\data",
+        "min_free_gb": 25,
+        "cold_storage_letters": ["D:", "E:", "F:"]
+      },
+      "render": {
+        "resolution_options": ["720p", "1080p", "1440p"],
+        "default_resolution": "1080p",
+        "fps_options": [30, 60, 120],
+        "default_fps": 60,
+        "downshift_fps": 30,
+        "always_on_top": true,
+        "click_through_alpha": true
+      },
+      "residency_mb": {
+        "avatar_3d": [1000, 1300],
+        "brain_llm": [4400, 5000],
+        "voice_stt": [680, 900],
+        "voice_tts": [700, 950],
+        "vision_vlm": [1500, 1800],
+        "embeddings_vad": [0, 0]
+      },
+      "models": {
+        "llm": {
+          "name": "qwen2.5-14b-instruct",
+          "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+          "runtime": "llama.cpp-cuda",
+          "quant": "Q4_K_M",
+          "context": 8192,
+          "kv_cache": "q8_0",
+          "source": "https://huggingface.co/Qwen/Qwen2.5-14B-Instruct-GGUF",
+          "sha256": null,
+          "vram_mb": [4400, 5000]
+        },
+        "stt": {
+          "name": "faster-whisper-medium",
+          "file": "faster-whisper-medium-int8",
+          "runtime": "faster-whisper-cuda",
+          "quant": "int8_float16",
+          "source": "https://huggingface.co/Systran/faster-whisper-medium",
+          "sha256": null,
+          "vram_mb": [680, 900]
+        },
+        "tts": {
+          "name": "xtts-v2-multilingual",
+          "file": "xtts-v2",
+          "runtime": "coqui-tts",
+          "quant": "fp16",
+          "source": "https://huggingface.co/coqui/XTTS-v2",
+          "sha256": null,
+          "vram_mb": [700, 950]
+        },
+        "vlm": {
+          "name": "minicpm-v-2_6",
+          "file": "MiniCPM-V-2_6-Q4_K_M.gguf",
+          "runtime": "llama.cpp-multimodal",
+          "quant": "Q4_K_M",
+          "context": 4096,
+          "source": "https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf",
+          "sha256": null,
+          "vram_mb": [1500, 1800],
+          "time_sliced": true
+        },
+        "embeddings": {
+          "name": "paraphrase-multilingual-MiniLM-L12-v2",
+          "file": "paraphrase-multilingual-MiniLM-L12-v2.onnx",
+          "runtime": "onnxruntime-cpu",
+          "quant": "int8",
+          "source": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          "sha256": null,
+          "vram_mb": [0, 0]
+        },
+        "vad": {
+          "name": "silero-vad-v5",
+          "file": "silero_vad.onnx",
+          "runtime": "onnxruntime-cpu",
+          "source": "https://github.com/snakers4/silero-vad",
+          "sha256": null,
+          "vram_mb": [0, 0]
+        }
+      }
+    },
+    "tier_3_64gb_desktop": {
+      "label": "Desktop / 64 GB — persistent VLM, large-v3 STT, 120 FPS",
+      "requires": { "system_ram_gb": 64, "vram_mb": 16384 },
+      "system_ram_gb": 64,
+      "vram_total_mb": 24576,
+      "vram_ceiling_mb": 22500,
+      "vram_headroom_mb": 2076,
+      "ddr5_model_pool_mb": 32000,
+      "disk": {
+        "primary_root": "C:\\",
+        "install_dir": "C:\\Vespera",
+        "data_dir": "C:\\Vespera\\data",
+        "min_free_gb": 60,
+        "cold_storage_letters": ["D:", "E:", "F:"]
+      },
+      "render": {
+        "resolution_options": ["1080p", "1440p", "4k"],
+        "default_resolution": "1440p",
+        "fps_options": [30, 60, 120],
+        "default_fps": 120,
+        "downshift_fps": 60,
+        "always_on_top": true,
+        "click_through_alpha": true
+      },
+      "residency_mb": {
+        "avatar_3d": [1200, 1600],
+        "brain_llm": [12000, 16000],
+        "voice_stt": [1200, 1600],
+        "voice_tts": [900, 1200],
+        "vision_vlm": [3000, 5000],
+        "embeddings_vad": [0, 0]
+      },
+      "models": {
+        "llm": {
+          "name": "qwen2.5-32b-instruct",
+          "file": "Qwen2.5-32B-Instruct-Q4_K_M.gguf",
+          "runtime": "llama.cpp-cuda",
+          "quant": "Q4_K_M",
+          "context": 16384,
+          "kv_cache": "q8_0",
+          "source": "https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF",
+          "sha256": null,
+          "vram_mb": [12000, 16000]
+        },
+        "stt": {
+          "name": "faster-whisper-large-v3",
+          "file": "faster-whisper-large-v3",
+          "runtime": "faster-whisper-cuda",
+          "quant": "float16",
+          "source": "https://huggingface.co/Systran/faster-whisper-large-v3",
+          "sha256": null,
+          "vram_mb": [1200, 1600]
+        },
+        "tts": {
+          "name": "xtts-v2-multilingual",
+          "file": "xtts-v2",
+          "runtime": "coqui-tts",
+          "quant": "fp16",
+          "source": "https://huggingface.co/coqui/XTTS-v2",
+          "sha256": null,
+          "vram_mb": [900, 1200]
+        },
+        "vlm": {
+          "name": "qwen2.5-vl-7b-instruct",
+          "file": "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+          "runtime": "llama.cpp-multimodal",
+          "quant": "Q4_K_M",
+          "context": 8192,
+          "source": "https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF",
+          "sha256": null,
+          "vram_mb": [3000, 5000],
+          "time_sliced": false
+        },
+        "embeddings": {
+          "name": "paraphrase-multilingual-MiniLM-L12-v2",
+          "file": "paraphrase-multilingual-MiniLM-L12-v2.onnx",
+          "runtime": "onnxruntime-cpu",
+          "quant": "int8",
+          "source": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          "sha256": null,
+          "vram_mb": [0, 0]
+        },
+        "vad": {
+          "name": "silero-vad-v5",
+          "file": "silero_vad.onnx",
+          "runtime": "onnxruntime-cpu",
+          "source": "https://github.com/snakers4/silero-vad",
+          "sha256": null,
+          "vram_mb": [0, 0]
+        }
+      }
+    }
+  }
+}

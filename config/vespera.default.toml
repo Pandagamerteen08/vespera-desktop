@@ -1,0 +1,59 @@
+# ---------------------------------------------------------------------------
+# Vespera runtime configuration (user-editable, validated by core/config.py).
+# The right-click customization menu writes through the settings service; do
+# not hand-edit while Vespera is running or your changes will be overwritten.
+# ---------------------------------------------------------------------------
+
+[core]
+hardware_tier = "auto"          # auto | tier_1_16gb_8vram | tier_2_32gb_8vram | tier_3_64gb_desktop
+log_level = "INFO"
+json_logs = true
+data_dir = "var"
+heartbeat_interval_ms = 500     # fixed: watchdog protocol contract
+time_sliced_vision = true
+
+[avatar]
+name = "Vespera"
+engine = "godot"                # godot | unity | native
+model_path = "assets/models/vespera.vrm"
+resolution = "1080p"            # 720p | 1080p | 1440p | 4k
+fps = 60                        # 30 | 60 | 120
+scale = 1.0
+always_on_top = true
+click_through = true
+idle_motion = true
+
+[voice]
+stt_model = "faster-whisper-small"
+tts_engine = "xtts-v2"
+primary_language = "en"
+secondary_languages = ["ja", "zh", "es"]
+subtitles = true
+barge_in = true
+self_speech_gate_ms = 220
+vad_threshold = 0.5
+
+[persona]
+tsundere = 0.55
+dere = 0.45
+yandere = 0.25
+proactivity = 0.55
+
+[permissions]
+# Antics are live out of the box; destructive capabilities stay off.
+screen_vision = true
+media_control = true
+pause_music = true
+desktop_antics = true
+control_level = "playful"       # off | playful | assertive | full
+allow_app_launch = true
+allow_window_management = true
+allow_typing = false
+allow_process_termination = false
+allow_close_blocking = true
+allow_cursor_antics = true
+
+[safety]
+kill_switch = "Ctrl+Alt+Shift+Backspace"   # fixed chord, do not change
+auto_restart = true
+crash_restart_delay_ms = 1000

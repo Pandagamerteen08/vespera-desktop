@@ -1,0 +1,43 @@
+; Vespera avatar overlay — Godot 4.3 host project.
+; The transparent/always-on-top window is configured here and re-asserted at
+; runtime in Main.gd because some Windows display drivers reset the flags.
+config_version=5
+
+[application]
+
+config/name="Vespera Overlay"
+config/description="Transparent always-on-top VRM/FBX avatar host for Vespera."
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+window/size/resizable=false
+window/size/borderless=true
+window/size/transparent=true
+window/size/always_on_top=true
+window/per_pixel_transparency/allowed=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0, 0, 0, 0)
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=1
+textures/default_filters/use_nearest_mipmap_filter=false
+
+[physics]
+
+common/physics_ticks_per_second=60

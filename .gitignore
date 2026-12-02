@@ -1,0 +1,90 @@
+# ---------------------------------------------------------------------------
+# Vespera — model weights are never committed. They are fetched by the
+# installer and verified with SHA-256 (see installer/models.json).
+# ---------------------------------------------------------------------------
+models/
+*.gguf
+*.ggml
+*.safetensors
+*.onnx
+*.bin
+*.pt
+*.pth
+*.ckpt
+!tests/fixtures/**/*.onnx
+
+# Raw 3D / audio source material (cold storage lives on the external HDD)
+assets/source/
+*.blend
+*.blend1
+*.fbx
+*.vrm
+*.glb
+*.wav
+*.flac
+!tests/fixtures/**/*.wav
+
+# ---------------------------------------------------------------------------
+# Runtime state (SQLite ledger, vector store, logs, KV cache)
+# ---------------------------------------------------------------------------
+var/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+logs/
+*.log
+secrets/
+.env
+.env.*
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# ---------------------------------------------------------------------------
+# 3D hosts
+# ---------------------------------------------------------------------------
+# Godot 4
+avatar_3d/host/.godot/
+avatar_3d/host/export/
+avatar_3d/host/*.tmp
+# Unity 6
+avatar_3d/host-unity/Library/
+avatar_3d/host-unity/Temp/
+avatar_3d/host-unity/Obj/
+avatar_3d/host-unity/Logs/
+avatar_3d/host-unity/UserSettings/
+avatar_3d/host-unity/Builds/
+
+# ---------------------------------------------------------------------------
+# Installer output
+# ---------------------------------------------------------------------------
+installer/output/
+installer/downloads/
+*.exe
+*.msi
+!installer/redist/*.exe
+
+# ---------------------------------------------------------------------------
+# OS / editors
+# ---------------------------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
+*.swp

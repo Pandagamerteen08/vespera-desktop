@@ -1,0 +1,42 @@
+* text=auto eol=lf
+
+# Windows-native scripts and installer definitions must keep CRLF
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.iss text eol=crlf
+*.xml text eol=crlf
+*.sln text eol=crlf
+*.csproj text eol=crlf
+
+# Source
+*.py text eol=lf
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.exe binary
+*.dll binary
+*.vrca binary
+*.vrm binary
+*.fbx binary
+*.gguf binary
+*.onnx binary
+*.wav binary
+
+# GitHub linguist hints
+avatar_3d/host/** linguist-vendored=false
+installer/*.iss linguist-language=Inno-Setup
+*.gd linguist-language=GDScript

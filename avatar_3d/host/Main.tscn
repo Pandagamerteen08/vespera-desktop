@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Main.gd" id="1_main"]
+[ext_resource type="Script" path="res://AvatarRig.gd" id="2_rig"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.98, 0.2, 0, -0.2, 0.98, 0, 1.35, 3.1)
+fov = 28.0
+near = 0.05
+far = 40.0
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.86, 0, 0.5, 0.24, 0.88, -0.41, -0.44, 0.47, 0.76, 0, 3, 2)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.8, 0.3, -0.5, 0, 0.86, 0.5, 0.6, 0.4, -0.7, 0, 2, -2)
+light_energy = 0.35
+
+[node name="AvatarRig" type="Node3D" parent="."]
+script = ExtResource("2_rig")
