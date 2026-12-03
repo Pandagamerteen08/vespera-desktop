@@ -176,6 +176,10 @@ payload is curated and never includes filesystem paths.
 Three missed beats trigger one `WATCHDOG_HEARTBEAT_LOST` event and a backoff
 restart; the monitor re-arms on the next beat without flapping.
 
+Field-level contracts, version negotiation and the watchdog pipe framing live in
+[docs/PROTOCOL.md](docs/PROTOCOL.md); the phone guide, including iOS installation,
+is [docs/POCKET.md](docs/POCKET.md).
+
 ### Shared memory
 
 A length-prefixed (`<II` = length, sequence) JSON frame in a named mapping is
@@ -223,6 +227,10 @@ only through defined stages, with per-stage cooldowns and popup caps, and
   confirmation and cooldowns; `tests/test_menu.py` covers every menu id against a
   temporary settings file; `tests/test_runtime_integration.py` drives a real
   `VesperaCore` with an in-memory overlay server.
+* Documentation is generated and guarded: `tools/render_docs_assets.py` draws the
+  README figures from `config/hardware_profiles.json` (so the VRAM picture cannot
+  disagree with the scheduler), and `tests/test_docs_assets.py` fails on figure
+  drift, malformed SVG, text leaving its frame or a dead Markdown link.
 * CI runs ruff and pytest on Ubuntu and Windows; the release workflow additionally
   exports the Godot overlay, freezes binaries, builds the Inno Setup installer and
   publishes SHA-256 checksums.

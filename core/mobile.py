@@ -25,10 +25,13 @@ import json
 import logging
 import secrets
 import socket
+import struct
 import threading
 import time
+import zlib
 from collections import defaultdict, deque
 from collections.abc import Callable, Coroutine, Mapping
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -237,6 +240,8 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _get(self, path: str) -> None:
         asset = _ASSETS.get(path)
+        if asset is None and path in _LAZY_ASSETS:
+            asset = (_LAZY_ASSETS[path](), _LAZY_TYPES[path])
         if asset is not None:
             body, content_type = asset
             self._send(200, body, content_type, cache="public, max-age=300")
@@ -453,18 +458,129 @@ class MobileServer:
 
 
 # ---------------------------------------------------------------------------
+# generated home-screen icons
+#
+# Safari ignores SVG for ``apple-touch-icon`` and for the installed icon, so the
+# mark is rasterised here with nothing but zlib: a rose crescent over a dark
+# gradient with an amber bead, mirroring ICON_SVG. Bytes are cached per size and
+# only built the first time a phone asks for them.
+# ---------------------------------------------------------------------------
+_ICON_TOP = (0x22, 0x1A, 0x2A)
+_ICON_BG = (0x14, 0x10, 0x17)
+_ICON_ROSE = (0xFF, 0x7A, 0x9C)
+_ICON_AMBER = (0xFF, 0xC2, 0x7A)
+
+
+def _mix(
+    base: tuple[int, int, int], top: tuple[int, int, int], alpha: float
+) -> tuple[int, int, int]:
+    if alpha <= 0.0:
+        return base
+    if alpha >= 1.0:
+        return top
+    return (
+        int(base[0] + (top[0] - base[0]) * alpha + 0.5),
+        int(base[1] + (top[1] - base[1]) * alpha + 0.5),
+        int(base[2] + (top[2] - base[2]) * alpha + 0.5),
+    )
+
+
+def _coverage(x: float, y: float, cx: float, cy: float, radius: float) -> float:
+    """One-pixel feathered coverage for a disc, cheap enough to run per pixel."""
+
+    dx = x - cx
+    dy = y - cy
+    distance = (dx * dx + dy * dy) ** 0.5
+    if distance >= radius + 0.5:
+        return 0.0
+    if distance <= radius - 0.5:
+        return 1.0
+    return radius + 0.5 - distance
+
+
+def _render_icon(size: int) -> bytes:
+    """RGB pixels, top-down, for one icon size."""
+
+    scale = float(size)
+    body = (0.460 * scale, 0.470 * scale, 0.315 * scale)
+    cut = (0.605 * scale, 0.395 * scale, 0.268 * scale)
+    bead = (0.665 * scale, 0.635 * scale, 0.098 * scale)
+    core = (0.665 * scale, 0.635 * scale, 0.040 * scale)
+    rows = bytearray()
+    for y in range(size):
+        centre = y + 0.5
+        gradient = _mix(_ICON_TOP, _ICON_BG, min(1.0, centre / scale))
+        in_body = abs(centre - body[1]) <= body[2] + 1.0
+        in_bead = abs(centre - bead[1]) <= bead[2] + 1.0
+        if not (in_body or in_bead):
+            rows += bytes(gradient) * size
+            continue
+        for x in range(size):
+            point = x + 0.5
+            colour = gradient
+            if in_body:
+                colour = _mix(colour, _ICON_ROSE, _coverage(point, centre, *body))
+                colour = _mix(colour, gradient, _coverage(point, centre, *cut))
+            if in_bead:
+                colour = _mix(colour, _ICON_AMBER, _coverage(point, centre, *bead))
+                colour = _mix(colour, _ICON_BG, _coverage(point, centre, *core))
+            rows += bytes(colour)
+    return bytes(rows)
+
+
+def _png_chunk(kind: bytes, payload: bytes) -> bytes:
+    return (
+        struct.pack(">I", len(payload))
+        + kind
+        + payload
+        + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+    )
+
+
+def _encode_png(width: int, height: int, pixels: bytes) -> bytes:
+    """Minimal RGB PNG: signature, IHDR, one filtered IDAT, IEND."""
+
+    stride = width * 3
+    if len(pixels) != stride * height:
+        raise ValueError("pixel buffer does not match the requested size")
+    raw = bytearray()
+    for row in range(height):
+        raw.append(0)  # filter type None
+        raw += pixels[row * stride : (row + 1) * stride]
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+@lru_cache(maxsize=4)
+def _icon_png(size: int) -> bytes:
+    return _encode_png(size, size, _render_icon(size))
+
+
+# ---------------------------------------------------------------------------
 # embedded mobile app
 # ---------------------------------------------------------------------------
 INDEX_HTML = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141017">
 <meta name="description" content="Vespera Pocket: a local phone client for your desktop companion.">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vespera">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
 <title>Vespera Pocket</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -496,6 +612,8 @@ INDEX_HTML = """<!doctype html>
   </header>
   <section class="chips" id="chips" aria-live="polite"></section>
   <section id="log" class="log" aria-live="polite"></section>
+  <p id="install-hint" class="hint hidden">For a full-screen window, tap Share then
+    <strong>Add to Home Screen</strong>.</p>
   <form id="chat-form" class="composer">
     <label class="sr-only" for="text">Message</label>
     <textarea id="text" rows="1" placeholder="Say something…" enterkeyhint="send"></textarea>
@@ -521,12 +639,25 @@ APP_CSS = """:root {
   --amber: #ffc27a;
   --ok: #7ee0b0;
   --bad: #ff7b7b;
+  /* overwritten from visualViewport.height so the composer clears the keyboard */
+  --app-height: 100vh;
   font-family: ui-rounded, "Segoe UI", system-ui, -apple-system, sans-serif;
 }
-* { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); }
-body { overscroll-behavior: none; }
-.screen { display: flex; flex-direction: column; min-height: 100dvh; }
+@supports (height: 100dvh) {
+  :root { --app-height: 100dvh; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body {
+  height: 100%; margin: 0; background: var(--bg); color: var(--text);
+  overscroll-behavior: contain;
+}
+body { touch-action: manipulation; }
+.screen {
+  display: flex; flex-direction: column;
+  height: var(--app-height); min-height: 0; overflow: hidden;
+}
+#pair { justify-content: center; overflow-y: auto; }
 .hidden { display: none !important; }
 .eyebrow {
   margin: 0 0 2px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
@@ -549,6 +680,7 @@ input {
 button {
   border: 0; border-radius: 12px; padding: 13px 18px; font-weight: 600;
   color: #1a0d14; background: linear-gradient(135deg, var(--rose), var(--amber));
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
 }
 button:disabled { opacity: .5; }
 form { display: flex; gap: 10px; margin-top: 10px; }
@@ -563,12 +695,18 @@ form#pair-form { flex-direction: column; align-items: stretch; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
 .dot.off { background: var(--bad); }
 .ghost { background: none; border: 1px solid var(--line); color: var(--muted); padding: 8px 12px; font-weight: 500; }
-.chips { display: flex; gap: 8px; padding: 12px 18px 4px; overflow-x: auto; }
+.chips {
+  display: flex; gap: 8px; padding: 12px 18px 4px; overflow-x: auto; flex: 0 0 auto;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
 .chip {
   flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; font-size: 12px;
   color: var(--muted); background: var(--card); border: 1px solid var(--line);
 }
-.log { flex: 1; overflow-y: auto; padding: 14px 18px 8px; display: flex; flex-direction: column; gap: 10px; }
+.log {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 14px 18px 8px; display: flex; flex-direction: column; gap: 10px;
+}
 .bubble { max-width: 84%; padding: 11px 14px; border-radius: 16px; line-height: 1.45; font-size: 15px; overflow-wrap: anywhere; }
 .bubble.her { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
 .bubble.me { align-self: flex-end; background: linear-gradient(135deg, #4a2a3a, #3a2430); border-bottom-right-radius: 5px; }
@@ -582,12 +720,24 @@ textarea {
   flex: 1; resize: none; max-height: 140px; padding: 12px 14px; color: var(--text);
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; font-size: 16px;
 }
-.quick { display: flex; gap: 8px; padding: 0 14px 10px; overflow-x: auto; background: #120e18; }
+.quick {
+  display: flex; gap: 8px; padding: 0 14px 10px; overflow-x: auto; flex: 0 0 auto;
+  background: #120e18; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
 .quick button {
   flex: 0 0 auto; padding: 9px 13px; font-size: 13px; background: var(--card);
   color: var(--text); border: 1px solid var(--line);
 }
 .quick button.on { border-color: var(--rose); color: var(--rose); }
+.chips::-webkit-scrollbar, .quick::-webkit-scrollbar, .log::-webkit-scrollbar {
+  width: 0; height: 0; display: none;
+}
+.hint {
+  margin: 0; padding: 8px 18px; font-size: 12px; line-height: 1.4;
+  color: var(--amber); background: #1a1420; border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.hint strong { color: var(--text); }
 .footnote { margin: 0; padding: 0 18px calc(12px + env(safe-area-inset-bottom)); font-size: 11px; color: var(--muted); background: #120e18; }
 .toast {
   position: fixed; left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom));
@@ -604,6 +754,51 @@ textarea {
 APP_JS = """const TOKEN_KEY = "vespera.pocket.token";
 let token = localStorage.getItem(TOKEN_KEY) || "";
 const $ = (id) => document.getElementById(id);
+
+const STANDALONE = window.navigator.standalone === true ||
+  (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") ||
+  (navigator.platform === "MacIntel" && "ontouchend" in document);
+
+function setDot(online) {
+  $("status-dot").classList.toggle("off", !online);
+}
+
+function scrollLog() {
+  const log = $("log");
+  log.scrollTop = log.scrollHeight;
+}
+
+function syncViewport() {
+  const view = window.visualViewport;
+  const height = view ? view.height : window.innerHeight;
+  if (height > 0) {
+    document.documentElement.style.setProperty("--app-height", Math.round(height) + "px");
+  }
+  scrollLog();
+}
+
+function trackViewport() {
+  syncViewport();
+  const view = window.visualViewport;
+  if (view) {
+    view.addEventListener("resize", syncViewport);
+    view.addEventListener("scroll", syncViewport);
+  }
+  window.addEventListener("orientationchange", () => setTimeout(syncViewport, 250));
+}
+
+let pollTimer = null;
+
+function startPolling() {
+  if (pollTimer || !token) return;
+  pollTimer = setInterval(refresh, 15000);
+}
+
+function stopPolling() {
+  clearInterval(pollTimer);
+  pollTimer = null;
+}
 
 const QUICK = [
   { item: "antics", label: "Antics", permission: "desktop_antics" },
@@ -654,7 +849,7 @@ function bubble(text, mine, meta) {
     node.appendChild(tag);
   }
   $("log").appendChild(node);
-  $("log").scrollTop = $("log").scrollHeight;
+  scrollLog();
   return node;
 }
 
@@ -723,7 +918,7 @@ async function refresh() {
   try {
     renderStatus(await api("/api/status"));
   } catch (error) {
-    $("status-dot").classList.add("off");
+    setDot(false);
   }
 }
 
@@ -737,7 +932,7 @@ async function send(text) {
   typing.className = "typing";
   typing.textContent = "Vespera is thinking…";
   $("log").appendChild(typing);
-  $("log").scrollTop = $("log").scrollHeight;
+  scrollLog();
   try {
     const result = await api("/api/chat", { method: "POST", body: JSON.stringify({ text }) });
     typing.remove();
@@ -757,13 +952,37 @@ function showApp() {
   if (!$("log").childElementCount) {
     bubble("You're on the phone. The desktop is listening.", false, "vespera pocket");
   }
+  syncViewport();
   refresh();
+  startPolling();
 }
 
 function boot() {
+  trackViewport();
+  if (IS_IOS && !STANDALONE) $("install-hint").classList.remove("hidden");
   if (token) showApp();
-  setInterval(refresh, 15000);
   $("forget").addEventListener("click", forget);
+  $("code").addEventListener("input", (event) => {
+    const digits = event.target.value.replace(/\\D+/g, "").slice(0, 6);
+    if (digits !== event.target.value) event.target.value = digits;
+  });
+  window.addEventListener("online", () => {
+    setDot(true);
+    toast("Back online.");
+    refresh();
+  });
+  window.addEventListener("offline", () => {
+    setDot(false);
+    toast("Offline: your PC is out of reach.");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stopPolling();
+    } else {
+      refresh();
+      startPolling();
+    }
+  });
   $("chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
     send($("text").value);
@@ -804,10 +1023,15 @@ document.addEventListener("DOMContentLoaded", boot);
 """
 
 MANIFEST_JSON = (
-    '{"name":"Vespera Pocket","short_name":"Vespera","start_url":"/",'
-    '"display":"standalone","background_color":"#141017","theme_color":"#141017",'
+    '{"id":"/","name":"Vespera Pocket","short_name":"Vespera","start_url":"/",'
+    '"scope":"/","display":"standalone","background_color":"#141017",'
+    '"theme_color":"#141017",'
     '"description":"Local phone client for your desktop companion.",'
-    '"icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}'
+    '"icons":['
+    '{"src":"/apple-touch-icon.png","sizes":"180x180","type":"image/png","purpose":"any"},'
+    '{"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},'
+    '{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}'
+    "]}"
 )
 
 ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
@@ -825,6 +1049,17 @@ _ASSETS: dict[str, tuple[bytes, str]] = {
     "/app.js": (APP_JS.encode("utf-8"), "application/javascript; charset=utf-8"),
     "/manifest.webmanifest": (MANIFEST_JSON.encode("utf-8"), "application/manifest+json"),
     "/icon.svg": (ICON_SVG.encode("utf-8"), "image/svg+xml"),
+}
+
+#: Rasterised on first request so importing the module stays cheap.
+_LAZY_ASSETS: Mapping[str, Callable[[], bytes]] = {
+    "/apple-touch-icon.png": lambda: _icon_png(180),
+    "/icon-192.png": lambda: _icon_png(192),
+}
+
+_LAZY_TYPES: Mapping[str, str] = {
+    "/apple-touch-icon.png": "image/png",
+    "/icon-192.png": "image/png",
 }
 
 

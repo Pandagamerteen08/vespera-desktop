@@ -22,6 +22,7 @@
 *.yaml text eol=lf
 
 # Assets
+*.svg text eol=lf
 *.png binary
 *.jpg binary
 *.jpeg binary

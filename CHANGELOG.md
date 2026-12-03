@@ -4,6 +4,44 @@ All notable changes to Vespera are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims at
 semantic versioning once binaries are published.
 
+## [0.3.0] — 2026-12-03
+
+Documentation, packaging and phone-client pass. Core behaviour is unchanged
+except for Vespera Pocket, which now installs and behaves properly on iOS.
+
+### Added
+
+* **License** — the project is now MIT (`LICENSE`), declared as an SPDX expression
+  in `pyproject.toml` together with `license-files`.
+* **Generated figures** — `tools/render_docs_assets.py` draws the four README
+  diagrams (process flow, turn pipeline, VRAM budget, Pocket request path) from
+  repository data; `docs/assets/*.svg` is committed output, and `--check` fails on
+  drift. The VRAM chart reads `config/hardware_profiles.json`, so the picture and
+  the scheduler cannot disagree.
+* **Phone guide** — `docs/POCKET.md`: iOS and Android installation, the menu
+  allowlist, the route table, limits and troubleshooting.
+* **Protocol reference** — `docs/PROTOCOL.md`: overlay v1 message contracts,
+  Pocket HTTP pairing and auth, watchdog heartbeat, shared-memory framing and the
+  versioning policy.
+* **Docs tests** — `tests/test_docs_assets.py` guards figure drift, SVG
+  well-formedness, text leaving its frame, Markdown link resolution and unused
+  figures.
+* **iOS install support in Pocket** — real 180×180 and 192×192 PNG icons encoded
+  in-process with `zlib` and `struct` (Safari ignores SVG icons), an Apple touch
+  icon link, `apple-mobile-web-app-*` meta tags, `visualViewport` keyboard
+  handling so the composer clears the on-screen keyboard, standalone detection
+  with an Add-to-Home-Screen hint, an online/offline banner, a status poll that
+  pauses while the app is hidden, and a pairing field that accepts a pasted code.
+
+### Changed
+
+* **README** rewritten around the generated figures: badges, architecture and
+  process tables, the turn pipeline with the event priorities, tier and model
+  matrices, CLI reference, a risk-ladder matrix, a local-only guarantees table, an
+  honest verification ledger, a roadmap and a design-decisions table.
+* `pyproject.toml` requires `setuptools>=77` for PEP 639 metadata, and the version
+  is `0.3.0` in `core/__init__.py` and the orchestrator status payload.
+
 ## [0.2.0] — 2026-12-02
 
 Second engineering pass: the core now owns a persistent settings layer, one

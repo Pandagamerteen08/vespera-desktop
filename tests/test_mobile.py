@@ -7,7 +7,15 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from core.mobile import MAX_BODY_BYTES, MobileServer, PairingGate
+from core.mobile import (
+    APP_CSS,
+    APP_JS,
+    INDEX_HTML,
+    MAX_BODY_BYTES,
+    MobileServer,
+    PairingGate,
+    _icon_png,
+)
 
 CODE = "424242"
 
@@ -258,3 +266,77 @@ def test_menu_allowlist_and_passthrough() -> None:
 def test_menu_requires_authentication() -> None:
     with running() as (server, _bridge):
         assert request(server, "POST", "/api/menu", body={"item": "antics"})[0] == 401
+
+
+# ---------------------------------------------------------------------------
+# iOS / installable shell
+# ---------------------------------------------------------------------------
+def png_dimensions(data: bytes) -> tuple[int, int]:
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "missing PNG signature"
+    assert data[12:16] == b"IHDR", "first chunk must be IHDR"
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def test_home_screen_icons_are_real_pngs() -> None:
+    with running() as (server, _bridge):
+        for path, size in (
+            ("/apple-touch-icon.png", (180, 180)),
+            ("/icon-192.png", (192, 192)),
+        ):
+            status, headers, data = request(server, "GET", path)
+            assert status == 200, path
+            assert headers["Content-Type"] == "image/png", path
+            assert png_dimensions(data) == size, path
+            assert data.endswith(b"IEND\xaeB`\x82"), path
+
+
+def test_icon_bytes_are_generated_once_and_square() -> None:
+    first = _icon_png(180)
+    assert first is _icon_png(180)
+    assert png_dimensions(first) == (180, 180)
+    assert png_dimensions(_icon_png(192)) == (192, 192)
+    assert len(first) < 64 * 1024
+
+
+def test_manifest_is_json_and_lists_png_icons() -> None:
+    with running() as (server, _bridge):
+        status, _headers, data = request(server, "GET", "/manifest.webmanifest")
+        assert status == 200
+        manifest = json_body(data)
+        assert manifest["display"] == "standalone"
+        assert manifest["start_url"] == "/"
+        assert manifest["theme_color"] == "#141017"
+        icons = {icon["src"]: icon for icon in manifest["icons"]}
+        assert icons["/apple-touch-icon.png"]["sizes"] == "180x180"
+        assert icons["/icon-192.png"]["sizes"] == "192x192"
+        assert icons["/apple-touch-icon.png"]["type"] == "image/png"
+        for icon in manifest["icons"]:
+            assert "http" not in icon["src"]
+
+
+def test_html_carries_the_ios_install_tags() -> None:
+    for needle in (
+        'name="apple-mobile-web-app-capable" content="yes"',
+        'name="apple-mobile-web-app-status-bar-style"',
+        'name="apple-mobile-web-app-title"',
+        'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+        "viewport-fit=cover",
+    ):
+        assert needle in INDEX_HTML, needle
+    assert "maximum-scale=1" not in INDEX_HTML
+
+
+def test_shell_references_no_remote_assets() -> None:
+    for name, text in (("index", INDEX_HTML), ("css", APP_CSS), ("js", APP_JS)):
+        assert "http://" not in text, name
+        assert "https://" not in text, name
+
+
+def test_shell_handles_the_ios_keyboard_and_offline_state() -> None:
+    assert "visualViewport" in APP_JS
+    assert "--app-height" in APP_JS
+    assert "--app-height" in APP_CSS
+    assert '"offline"' in APP_JS and '"online"' in APP_JS
+    assert "visibilitychange" in APP_JS
+    assert "-webkit-text-size-adjust" in APP_CSS
+    assert "touch-action: manipulation" in APP_CSS

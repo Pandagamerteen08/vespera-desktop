@@ -939,7 +939,7 @@ class VesperaCore:
         snapshot: RelationshipSnapshot = self.relationship.snapshot()
         vram: VRAMSnapshot = self.vram.snapshot()
         return {
-            "version": "0.2.0",
+            "version": "0.3.0",
             "tier": self.profile.tier,
             "started": self._started,
             "subsystems": [status.as_dict() for status in self.subsystems],

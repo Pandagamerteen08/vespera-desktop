@@ -26,7 +26,7 @@ def test_core_has_router_menu_and_session(tmp_path: Path) -> None:
         assert status["menu"] is not None
         assert status["router"]["registered"] == 0
         assert status["session"]["turns"] == 0
-        assert status["version"] == "0.2.0"
+        assert status["version"] == "0.3.0"
     finally:
         memory.close()
 
