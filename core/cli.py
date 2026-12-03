@@ -9,6 +9,8 @@ of calling ``sys.exit`` so they are testable.
     vespera status     effective settings summary
     vespera actions    desktop action catalog with risk levels
     vespera memory     inspect or query the local memory ledger
+    vespera journal    read her private mood journal
+    vespera timeline   important dates and the callback she would use
     vespera backup     snapshot, verify or restore the memory database
     vespera simulate   run one offline persona turn
 """
@@ -308,6 +310,77 @@ def _cmd_status(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# journal
+# ---------------------------------------------------------------------------
+def _cmd_journal(args: argparse.Namespace) -> int:
+    from brain.journal import MoodJournal
+
+    store = _safe_settings(args.settings, None)
+    runtime = store.to_runtime()
+    path = Path(args.path) if args.path else Path(runtime.core.data_dir) / "journal.jsonl"
+    journal = MoodJournal(path)
+
+    if args.digest:
+        print(journal.digest(days=args.days))
+        return 0
+
+    entries = journal.entries(limit=args.limit)
+    if args.json:
+        _print_json([entry.as_payload() for entry in entries])
+        return 0
+    if not entries:
+        print(f"No journal entries at {path}")
+        return 0
+    for entry in entries:
+        print(entry.to_markdown())
+        print()
+    print(f"{len(entries)} entry(ies) in {path}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# timeline
+# ---------------------------------------------------------------------------
+def _cmd_timeline(args: argparse.Namespace) -> int:
+    from brain.memory import MemoryStore
+    from brain.timeline import TimelineKeeper
+
+    store = _safe_settings(args.settings, None)
+    runtime = store.to_runtime()
+    db_path = Path(args.db) if args.db else Path(runtime.core.data_dir) / "vespera_state.db"
+    if not db_path.exists():
+        print(f"No memory database at {db_path}", file=sys.stderr)
+        return 1
+
+    memory = MemoryStore(db_path)
+    try:
+        keeper = TimelineKeeper(memory)
+        upcoming = keeper.upcoming(days=args.days)
+        callback = keeper.best_callback()
+        if args.json:
+            _print_json(
+                {
+                    "upcoming": [
+                        {"date": date.as_payload(), "days": days} for date, days in upcoming
+                    ],
+                    "callback": callback.as_payload() if callback is not None else None,
+                }
+            )
+            return 0
+        if not upcoming:
+            print(f"Nothing on the calendar in the next {args.days} day(s).")
+        for date, days in upcoming:
+            when = "today" if days == 0 else f"in {days} day(s)"
+            print(f"{when:<14} {date.label} ({date.kind})")
+        if callback is not None:
+            print()
+            print(f"Callback: {callback.text}")
+        return 0
+    finally:
+        memory.close()
+
+
+# ---------------------------------------------------------------------------
 # backup
 # ---------------------------------------------------------------------------
 def _cmd_backup(args: argparse.Namespace) -> int:
@@ -540,6 +613,22 @@ def build_parser() -> argparse.ArgumentParser:
     memory.add_argument("--json", action="store_true", help="machine-readable output")
     memory.add_argument("--settings", default=_DEFAULT_SETTINGS, help="settings override file")
     memory.set_defaults(handler=_cmd_memory)
+
+    journal = subparsers.add_parser("journal", help="read her private mood journal")
+    journal.add_argument("--digest", action="store_true", help="digest instead of full entries")
+    journal.add_argument("--days", type=int, default=7, help="digest window in days")
+    journal.add_argument("--limit", type=int, default=5, help="how many entries to print")
+    journal.add_argument("--path", default=None, help="journal file path")
+    journal.add_argument("--settings", default=_DEFAULT_SETTINGS, help="settings override file")
+    journal.add_argument("--json", action="store_true", help="machine-readable output")
+    journal.set_defaults(handler=_cmd_journal)
+
+    timeline = subparsers.add_parser("timeline", help="important dates and callbacks")
+    timeline.add_argument("--days", type=int, default=14, help="look-ahead window")
+    timeline.add_argument("--db", default=None, help="database path")
+    timeline.add_argument("--settings", default=_DEFAULT_SETTINGS, help="settings override file")
+    timeline.add_argument("--json", action="store_true", help="machine-readable output")
+    timeline.set_defaults(handler=_cmd_timeline)
 
     backup = subparsers.add_parser(
         "backup", help="snapshot, verify or restore the memory database"

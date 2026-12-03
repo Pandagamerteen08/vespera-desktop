@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "open-notes",
+      "label": "Open my notes",
+      "command": ["notepad.exe", "C:\\Vespera\\notes.txt"],
+      "category": "app",
+      "risk": "safe",
+      "description": "Opens the notebook you keep for her.",
+      "confirm": false
+    },
+    {
+      "id": "focus-playlist",
+      "label": "Start the focus playlist",
+      "command": ["C:\\Program Files\\Windows Media Player\\wmplayer.exe", "C:\\Music\\focus.m3u"],
+      "category": "media",
+      "risk": "intrusive",
+      "description": "Hands the media player a playlist, then stays quiet.",
+      "requires": ["pause_music"],
+      "confirm": true
+    }
+  ]
+}

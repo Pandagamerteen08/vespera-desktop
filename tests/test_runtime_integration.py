@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import datetime
+import json
 from pathlib import Path
 
 from brain.memory import MemoryStore
@@ -27,7 +29,7 @@ def test_core_has_router_menu_and_session(tmp_path: Path) -> None:
         assert status["menu"] is not None
         assert status["router"]["registered"] == 0
         assert status["session"]["turns"] == 0
-        assert status["version"] == "0.4.0"
+        assert status["version"] == "0.5.0"
     finally:
         memory.close()
 
@@ -117,6 +119,82 @@ def test_deep_work_silences_proactive_behaviour(tmp_path: Path) -> None:
         assert later.interruption_budget == 0
         assert asyncio.run(core.proactive_tick(now=1600.0)) is None
         assert core.status()["focus"]["activity"] == "deep_work"
+    finally:
+        memory.close()
+
+
+def test_anniversary_reaches_the_prompt_rules(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        today = datetime.date.today()
+        core.timeline.remember_date(
+            "him", "birthday", "his birthday", month=today.month, day=today.day
+        )
+        rules = core._context_rules()
+        assert any("his birthday" in rule for rule in rules)
+        assert core.status()["timeline"]
+    finally:
+        memory.close()
+
+
+def test_habits_learn_from_window_events(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        for _ in range(3):
+            core.note_window("Code.exe", "orchestrator.py")
+        habits = core.status()["habits"]
+        assert habits["samples"] == 3
+        assert habits["top_activity"] == "code.exe"
+    finally:
+        memory.close()
+
+
+def test_maintenance_writes_one_journal_entry(tmp_path: Path) -> None:
+    memory = MemoryStore(tmp_path / "state.db")
+    store = SettingsStore(tmp_path / "settings.json")
+    core = VesperaCore(
+        settings=store,
+        memory=memory,
+        data_dir=tmp_path,
+        collect_optional_subsystems=True,
+    )
+    try:
+        asyncio.run(core.run_maintenance())
+        entries = core.journal.entries()
+        assert len(entries) == 1
+        assert entries[0].lines
+        assert (tmp_path / "journal.jsonl").exists()
+    finally:
+        memory.close()
+
+
+def test_user_actions_are_loaded_from_the_data_dir(tmp_path: Path) -> None:
+    payload = {
+        "version": 1,
+        "actions": [
+            {
+                "id": "open-notes",
+                "label": "Open notes",
+                "command": ["notepad.exe"],
+                "category": "app",
+                "risk": "safe",
+                "confirm": False,
+            }
+        ],
+    }
+    (tmp_path / "user_actions.json").write_text(json.dumps(payload), encoding="utf-8")
+    memory = MemoryStore(tmp_path / "state.db")
+    store = SettingsStore(tmp_path / "settings.json")
+    core = VesperaCore(
+        settings=store,
+        memory=memory,
+        data_dir=tmp_path,
+        collect_optional_subsystems=True,
+    )
+    try:
+        assert core.user_action_count == 1
+        assert core.status()["actions"]["user_defined"] == 1
+        assert "user.open-notes" in core.actions.ids()
     finally:
         memory.close()
 

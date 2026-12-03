@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from brain.affect import Affect, AffectAnalyzer, InteractionHint
 from brain.grammar import gbnf_for_schema, normalize, validate
+from brain.habits import HabitProfile, HabitTracker, RoutineGuess
+from brain.journal import JournalEntry, MoodJournal
 from brain.llm import (
     ChatMessage,
     ConversationBuffer,
@@ -35,28 +37,38 @@ from brain.summarizer import (
     extractive_summary,
     summarize_and_store,
 )
+from brain.timeline import Callback, DateKind, ImportantDate, TimelineKeeper
 
 __all__ = [
     "Affect",
     "AffectAnalyzer",
+    "Callback",
     "ChatMessage",
     "ConversationBuffer",
+    "DateKind",
     "Episode",
     "Fact",
     "GenerationStats",
+    "HabitProfile",
+    "HabitTracker",
+    "ImportantDate",
     "HashedEmbedder",
     "InteractionHint",
+    "JournalEntry",
     "LLMBackend",
     "LLMSummarizer",
     "LLMRequest",
     "LlamaCppBackend",
     "MasterPromptBuilder",
     "MemoryStore",
+    "MoodJournal",
     "MockLLMBackend",
     "OllamaBackend",
     "PromptContext",
     "RecallHit",
+    "RoutineGuess",
     "SummaryResult",
+    "TimelineKeeper",
     "TokenChunk",
     "assert_loopback",
     "collect_text",

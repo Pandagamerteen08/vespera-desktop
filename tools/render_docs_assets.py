@@ -99,6 +99,28 @@ def text(
     )
 
 
+def path(
+    d: str,
+    *,
+    stroke: str = LINE,
+    width: float = 1.8,
+    dash: str | None = None,
+    marker: str | None = None,
+    opacity: float | None = None,
+) -> str:
+    extra = ""
+    if dash:
+        extra += f' stroke-dasharray="{dash}"'
+    if marker:
+        extra += f' marker-end="url(#{marker})"'
+    if opacity is not None:
+        extra += f' opacity="{opacity}"'
+    return (
+        f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{width:g}" '
+        f'stroke-linecap="round"{extra}/>'
+    )
+
+
 def line(
     x1: float,
     y1: float,
@@ -694,6 +716,141 @@ def data_model() -> str:
 
 
 # ---------------------------------------------------------------------------
+# figure 6 — how a day becomes a personality
+# ---------------------------------------------------------------------------
+def personality_loop() -> str:
+    body: list[str] = [
+        text(56, 64, "How a day becomes a personality", size=26, weight=700),
+        text(
+            56,
+            94,
+            "Four small readers, one persistent state, three outputs. Nothing here is a cloud call.",
+            size=13,
+            fill=MUTED,
+        ),
+    ]
+    inputs = [
+        ("What you said", ["affect lexicon", "valence · arousal", "→ interaction"], ROSE),
+        ("What you did", ["window samples", "→ focus budget", "→ routine weights"], SKY),
+        ("What you marked", ["birthday · deadline", "ritual · anniversary", "stored as facts"], AMBER),
+        ("What she wrote", ["daily entry", "JSONL, local", "one per day"], MINT),
+    ]
+    for index, (heading, lines, accent) in enumerate(inputs):
+        body += card(56, 140 + index * 108, 340, 92, heading, lines, accent=accent, heading_size=14)
+
+    body += [
+        rect(500, 140, 300, 424, fill=PANEL_ALT, rx=20),
+        text(650, 176, "state", size=13, fill=ROSE, anchor="middle", family=MONO, spacing=1.6),
+        text(650, 206, "relationship", size=15, weight=650, anchor="middle"),
+        text(650, 228, "affection · trust · irritation", size=11.5, fill=MUTED, anchor="middle"),
+        text(650, 274, "habits", size=15, weight=650, anchor="middle"),
+        text(650, 296, "24h × 7d, decayed", size=11.5, fill=MUTED, anchor="middle"),
+        text(650, 342, "timeline", size=15, weight=650, anchor="middle"),
+        text(650, 364, "dates that survive restarts", size=11.5, fill=MUTED, anchor="middle"),
+        text(650, 410, "journal", size=15, weight=650, anchor="middle"),
+        text(650, 432, "her own record of it", size=11.5, fill=MUTED, anchor="middle"),
+        text(650, 486, "SQLite + JSONL", size=11.5, fill=MUTED, anchor="middle", family=MONO),
+        text(650, 510, "backed up nightly", size=11.5, fill=MUTED, anchor="middle"),
+    ]
+    for source_index in range(4):
+        y = 186 + source_index * 108
+        body.append(
+            path(
+                f"M396 {y} C 440 {y}, 460 {y}, 498 {y}",
+                stroke=MUTED,
+                width=1.4,
+                marker="arrow",
+            )
+        )
+
+    outputs = [
+        ("Prompt rules", ["anniversary today?", "callback worth saying", "active app · tone"], ROSE),
+        ("Proactive gate", ["budget 0 during deep work", "routine predicts the hour", "callback otherwise"], SKY),
+        ("Eyes on it", ["vespera status", "vespera journal", "loopback dashboard"], MINT),
+    ]
+    for index, (heading, lines, accent) in enumerate(outputs):
+        body += card(900, 160 + index * 132, 400, 108, heading, lines, accent=accent, heading_size=14)
+        y = 214 + index * 132
+        body.append(
+            path(f"M800 340 C 850 340, 860 {y}, 898 {y}", stroke=accent, width=1.4, marker="arrow")
+        )
+
+    body += [
+        text(
+            56,
+            604,
+            "Every arrow is a function call with an injected clock. No reader knows about the others, which is why each one has its own test file.",
+            size=12,
+            fill=MUTED,
+        ),
+    ]
+    return canvas(1360, 640, "How a day becomes a personality", body)
+
+
+# ---------------------------------------------------------------------------
+# figure 7 — the listening window
+# ---------------------------------------------------------------------------
+def activation_flow() -> str:
+    states = [
+        ("IDLE", ["microphone open", "no turn in flight"], MUTED),
+        ("ARMED", ["heard a voice", "waiting to know if it was for her"], SKY),
+        ("LISTENING", ["window open", "collecting the command"], AMBER),
+        ("COMMAND", ["emitted to the core", "window closed"], MINT),
+    ]
+    body: list[str] = [
+        text(56, 64, "The listening window", size=26, weight=700),
+        text(
+            56,
+            94,
+            "A wake word is not a keyword in a string: it opens a window, and the window has an end.",
+            size=13,
+            fill=MUTED,
+        ),
+    ]
+    for index, (name, lines, accent) in enumerate(states):
+        x = 56 + index * 330
+        body.append(rect(x, 150, 280, 118, fill=PANEL))
+        body.append(f'<circle cx="{x + 20:g}" cy="174" r="4" fill="{accent}"/>')
+        body.append(text(x + 32, 179, name, size=15, weight=700, family=MONO))
+        for line_index, entry in enumerate(lines):
+            body.append(text(x + 18, 208 + line_index * 18, entry, size=11.5, fill=MUTED))
+        if index < len(states) - 1:
+            body.append(text(x + 300, 200, "→", size=16, fill=accent, anchor="middle"))
+            body.append(
+                text(x + 300, 222, "speech" if index < 2 else "end", size=10, fill=MUTED, anchor="middle")
+            )
+
+    body += [
+        rect(386, 336, 280, 96, fill=PANEL, stroke=ROSE, dash="6 4"),
+        text(406, 366, "TIMEOUT", size=15, weight=700, fill=ROSE, family=MONO),
+        text(406, 392, "no speech inside the window,", size=11.5, fill=MUTED),
+        text(406, 410, "or silence after a partial one", size=11.5, fill=MUTED),
+        path("M526 270 C 526 300, 526 310, 526 332", stroke=ROSE, width=1.5, dash="5 4", marker="arrow-rose"),
+        text(540, 306, "window expires", size=10.5, fill=ROSE),
+        rect(56, 336, 280, 96, fill=PANEL, stroke=MUTED, dash="4 4"),
+        text(76, 366, "TOO SHORT", size=13, weight=650, fill=MUTED, family=MONO),
+        text(76, 392, "a two-character command is", size=11, fill=MUTED),
+        text(76, 410, "dropped, not sent", size=11, fill=MUTED),
+        path("M196 270 C 196 300, 196 306, 196 332", stroke=MUTED, width=1.4, dash="4 4", marker="arrow"),
+        text(
+            56,
+            486,
+            "Every exit returns to IDLE. A command is emitted once and the flow is already back to IDLE, so a second transcript cannot feed a finished window.",
+            size=12,
+            fill=TEXT,
+        ),
+        text(
+            56,
+            520,
+            "Source: voice/activation.py · 33 tests over every transition, including the expired window and the stuck microphone.",
+            size=11.5,
+            fill=MUTED,
+        ),
+    ]
+    return canvas(1420, 560, "The listening window: idle, armed, listening, command", body)
+
+
+# ---------------------------------------------------------------------------
 # generated reference document
 # ---------------------------------------------------------------------------
 REFERENCE_NAME = "REFERENCE.md"
@@ -785,6 +942,8 @@ FIGURES = {
     "vram-budget.svg": vram_budget,
     "pocket-flow.svg": pocket_flow,
     "data-model.svg": data_model,
+    "personality-loop.svg": personality_loop,
+    "activation-flow.svg": activation_flow,
 }
 
 

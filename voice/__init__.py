@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from voice.activation import ActivationState, ActivationUpdate, VoiceActivationFlow
 from voice.audio_session import (
     MediaController,
     MediaDecision,
@@ -52,6 +53,8 @@ from voice.wakeword import DEFAULT_PHRASES, WakeResult, WakeWordGate
 
 __all__ = [
     "ARPABET_VOWELS",
+    "ActivationState",
+    "ActivationUpdate",
     "DEFAULT_FRAME_SAMPLES",
     "DEFAULT_PHRASES",
     "DEFAULT_SAMPLE_RATE",
@@ -82,6 +85,7 @@ __all__ = [
     "Viseme",
     "VisemeFrame",
     "VisemeTimeline",
+    "VoiceActivationFlow",
     "VoiceActivityDetector",
     "WakeResult",
     "WakeWordGate",

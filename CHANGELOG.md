@@ -4,6 +4,50 @@ All notable changes to Vespera are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims at
 semantic versioning once binaries are published.
 
+## [0.5.0] — 2026-12-03
+
+The depth pass: she keeps dates, keeps a diary, learns your routine, opens a
+listening window instead of transcribing the room, and hands you two ways to watch
+her work — plus your own actions in a JSON file.
+
+### Added
+
+* **Dates and callbacks** (`brain/timeline.py`) — important dates live in the
+  existing `facts` table under a `date:<kind>` predicate, so they survive backup and
+  restore; `upcoming()` is leap-aware and year-wrapping, `mention_callback()`
+  resurfaces an old episode only when it is older than a week, and
+  `best_callback()` picks what is worth saying. The orchestrator injects the result
+  into the prompt as a rule and reports it in `status()`.
+* **Mood journal** (`brain/journal.py`, `vespera journal`) — one entry per local day
+  in append-only JSONL, idempotent per day, pruned to 400, with a Markdown digest.
+  `run_maintenance()` writes it.
+* **Routine learner** (`brain/habits.py`) — decayed 24×7 activity histogram with a
+  ±1-hour kernel, a minimum-evidence gate, a confidence that separates the top two
+  activities, and `is_unusual()` for the 3 AM surprise.
+* **Listening window** (`voice/activation.py`) — idle → armed → listening → command
+  with a real expiry, a silence close, a 20 s stuck-microphone cap and a
+  too-short rejection; command states are update-only so a finished window cannot
+  take a second transcript.
+* **Operator dashboard** (`core/dashboard.py`, `--dashboard`) — loopback-only page
+  and JSON on `127.0.0.1:8791`, no pairing, no writes, CSP-locked and
+  `textContent`-only.
+* **User-defined actions** (`core/user_actions.py`, `config/user_actions.example.json`)
+  — a strict JSON schema that becomes real `DesktopAction`s behind the same gate:
+  namespaced ids, unknown keys rejected, shell metacharacters rejected, destructive
+  actions double-gated.
+* Two generated figures (`personality-loop.svg`, `activation-flow.svg`).
+
+### Changed
+
+* The orchestrator wires all six: habit observation from window focus, anniversary
+  and callback rules into the prompt, journal writing in maintenance, the dashboard
+  lifecycle in `start()`/`stop()`, user actions registered at construction, and
+  `status()` gained `activation`, `callback`, `timeline`, `habits`, `journal`,
+  `actions` and `dashboard`.
+* `data_dir` now also decides where the journal and `user_actions.json` live, so a
+  portable install or a test can keep everything in one directory.
+* Version bumped to `0.5.0`.
+
 ## [0.4.0] — 2026-12-03
 
 The perception pass: she now reads what you said to her, whether she was

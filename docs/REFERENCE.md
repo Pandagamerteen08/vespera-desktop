@@ -8,13 +8,13 @@
 
 | Package | Modules | Lines | Responsibility |
 | --- | ---: | ---: | --- |
-| `core/` | 23 | 9,341 | orchestration, policy and I/O |
-| `brain/` | 6 | 2,423 | language model, prompt, memory |
-| `voice/` | 5 | 2,172 | VAD, recognition, synthesis, wake word |
+| `core/` | 25 | 10,359 | orchestration, policy and I/O |
+| `brain/` | 9 | 3,454 | language model, prompt, memory |
+| `voice/` | 6 | 2,471 | VAD, recognition, synthesis, wake word |
 | `vision_desktop/` | 7 | 2,981 | capture, telemetry, actions, focus |
 | `avatar_3d/` | 4 | 1,156 | expressions, wardrobe, hit-testing, protocol |
 | `watchdog/` | 2 | 1,007 | supervision and Task Scheduler |
-| **total** | **47** | **19,080** | |
+| **total** | **53** | **21,428** | |
 
 Counts cover module files only (a package's `__init__.py` is not a module).
 
@@ -24,8 +24,9 @@ Counts cover module files only (a package's `__init__.py` is not a module).
 | --- | ---: | ---: | --- |
 | `core/avatar_runtime.py` | 12 | 244 | Avatar runtime loop: turns expression intent into renderer frames. |
 | `core/backup.py` | 3 | 300 | Backup and restore for the Vespera memory database. |
-| `core/cli.py` | 15 | 580 | Vespera command-line diagnostics. |
+| `core/cli.py` | 15 | 669 | Vespera command-line diagnostics. |
 | `core/config.py` | 30 | 526 | Typed access to Vespera's hardware profiles and user runtime configuration. |
+| `core/dashboard.py` | 18 | 450 | Vespera's local dashboard — the operator's view of a running companion. |
 | `core/disk_guard.py` | 8 | 116 | Keep the Windows system drive above the safety buffer. |
 | `core/events.py` | 21 | 470 | Typed event envelopes, priority levels and the asynchronous event bus. |
 | `core/hardware.py` | 7 | 243 | Best-effort hardware detection with zero hard dependencies. |
@@ -34,7 +35,7 @@ Counts cover module files only (a package's `__init__.py` is not a module).
 | `core/logging.py` | 12 | 138 | Structured JSON logging with per-turn correlation ids. |
 | `core/menu.py` | 14 | 341 | Right-click menu controller. |
 | `core/mobile.py` | 28 | 1,069 | Vespera Pocket — phone companion served by the desktop core. |
-| `core/orchestrator.py` | 67 | 1,180 | Vespera orchestrator — the single process that owns all subsystems. |
+| `core/orchestrator.py` | 76 | 1,301 | Vespera orchestrator — the single process that owns all subsystems. |
 | `core/pacing.py` | 11 | 208 | Adaptive frame-pacing governor for the always-on-top 3D overlay. |
 | `core/permissions.py` | 7 | 138 | Permission model for desktop control, antics and vision. |
 | `core/proactive.py` | 11 | 322 | Proactive behaviour scoring. |
@@ -42,6 +43,7 @@ Counts cover module files only (a package's `__init__.py` is not a module).
 | `core/router.py` | 20 | 398 | Intent router: the single gate between "she wants to" and "she did it". |
 | `core/session.py` | 8 | 149 | Conversation session accounting and maintenance cadence. |
 | `core/settings.py` | 24 | 539 | Persistent, validated user settings layered over the shipped defaults. |
+| `core/user_actions.py` | 6 | 358 | Declarative user actions: the owner's own desktop actions, written in JSON. |
 | `core/vision_runtime.py` | 11 | 236 | Vision runtime: window telemetry every poll, VLM scans only on demand. |
 | `core/voice_runtime.py` | 12 | 262 | Voice runtime: PCM in, VAD + segmentation, transcripts out, speech back. |
 | `core/vram.py` | 21 | 415 | VRAM + DDR5 residency scheduler for the 8 GB RTX 4060 budget. |
@@ -52,15 +54,19 @@ Counts cover module files only (a package's `__init__.py` is not a module).
 | --- | ---: | ---: | --- |
 | `brain/affect.py` | 6 | 650 | Explainable affect scoring for one user utterance. |
 | `brain/grammar.py` | 10 | 375 | GBNF grammar generation and JSON-schema validation. |
+| `brain/habits.py` | 5 | 316 | Routine learning: the shape of your days, without a scheduler. |
+| `brain/journal.py` | 2 | 272 | Her private mood journal: one short entry per local day, in her own voice. |
 | `brain/llm.py` | 21 | 457 | Local LLM inference adapters (llama.cpp and Ollama) plus a mock backend. |
 | `brain/memory.py` | 19 | 481 | Episodic + semantic long-term memory on local SQLite with a vector index. |
 | `brain/prompt.py` | 16 | 296 | Dynamic master system prompt builder. |
 | `brain/summarizer.py` | 15 | 164 | Conversation summarization for the long-term memory ledger. |
+| `brain/timeline.py` | 5 | 443 | Important dates and callbacks: the part of memory that has a calendar. |
 
 ## `voice/`
 
 | Module | Exports | Lines | First line of its docstring |
 | --- | ---: | ---: | --- |
+| `voice/activation.py` | 3 | 299 | Voice activation: deciding *when* she is listening. |
 | `voice/audio_session.py` | 14 | 352 | Windows system-media awareness and the policy that gates her music antics. |
 | `voice/stt.py` | 20 | 421 | Speech-to-text: utterance segmentation and local Faster-Whisper decoding. |
 | `voice/tts.py` | 28 | 641 | Expressive TTS output with viseme/amplitude streaming for lip-sync. |

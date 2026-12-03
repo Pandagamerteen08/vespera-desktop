@@ -32,10 +32,13 @@ from typing import Any
 
 from brain.affect import Affect, AffectAnalyzer, InteractionHint
 from brain.grammar import REPLY_ENVELOPE_SCHEMA, normalize, reply_grammar, validate
+from brain.habits import HabitTracker
+from brain.journal import JournalEntry, MoodJournal
 from brain.llm import ChatMessage, LLMBackend, LLMRequest, MockLLMBackend
 from brain.memory import MemoryStore
 from brain.prompt import PromptContext, system_message
 from brain.summarizer import LLMSummarizer, summarize_and_store
+from brain.timeline import Callback, TimelineKeeper
 from core.config import (
     ConfigError,
     HardwareProfile,
@@ -44,6 +47,7 @@ from core.config import (
     load_profile,
     load_runtime_config,
 )
+from core.dashboard import DashboardServer
 from core.events import EventBus, EventType, make_event
 from core.interrupts import InterruptController, InterruptionRecord
 from core.logging import configure_logging, correlation_scope, new_correlation_id
@@ -55,8 +59,11 @@ from core.relationship import Interaction, RelationshipSnapshot, RelationshipSta
 from core.router import ActionRouter
 from core.session import MaintenanceDecider, SessionTracker
 from core.settings import SettingsStore
+from core.user_actions import register_user_actions
 from core.vram import ModelSpec, VRAMScheduler, VRAMSnapshot
+from vision_desktop.actions import ActionRegistry
 from vision_desktop.focus import FocusSnapshot, FocusTracker
+from voice.activation import VoiceActivationFlow
 from voice.wakeword import WakeResult, WakeWordGate
 
 log = logging.getLogger(__name__)
@@ -176,6 +183,7 @@ class VesperaCore:
         collect_optional_subsystems: bool = True,
         heartbeat_interval_s: float = DEFAULT_HEARTBEAT_S,
         proactive_interval_s: float = DEFAULT_SESSION_TICK_S,
+        dashboard: bool = False,
     ) -> None:
         import time as _time
 
@@ -261,6 +269,22 @@ class VesperaCore:
         self._last_wake: WakeResult | None = None
         self._focus_subscribed = False
 
+        # --- companion depth -----------------------------------------------
+        # A life between turns: dates that matter, a private journal, the
+        # routines she has learned, and the window in which she is listening.
+        self._data_dir = Path(data_dir) if data_dir is not None else Path(
+            self.runtime.core.data_dir
+        )
+        self.timeline = TimelineKeeper(self.memory, clock=self._clock)
+        self.journal = MoodJournal(self._data_dir / "journal.jsonl", clock=self._clock)
+        self.habits = HabitTracker(clock=self._clock)
+        self.activation = VoiceActivationFlow()
+        self.dashboard: DashboardServer | None = None
+        self._dashboard_enabled = bool(dashboard)
+        self._last_callback: Callback | None = None
+        self.actions = ActionRegistry()
+        self.user_action_count = 0
+
         # --- language model ------------------------------------------------
         self.llm: LLMBackend = llm or MockLLMBackend(
             '{"reply": "I am here. The local model is not installed yet, so I am '
@@ -286,6 +310,7 @@ class VesperaCore:
         if collect_optional_subsystems:
             self._attach_optional_subsystems()
         self._wire_runtime_layer()
+        self._register_user_actions()
 
     # -- construction helpers ----------------------------------------------
     def _register_models(self) -> None:
@@ -584,6 +609,15 @@ class VesperaCore:
         self._tasks.append(
             asyncio.create_task(self._heartbeat_loop(), name="vespera-heartbeat")
         )
+        if self._dashboard_enabled and self.dashboard is None:
+            try:
+                dashboard = DashboardServer(self.status, journal=self.journal)
+                dashboard.start()
+            except OSError:
+                log.warning("dashboard unavailable; continuing without it", exc_info=True)
+            else:
+                self.dashboard = dashboard
+                log.info("dashboard on %s", dashboard.url)
         await self.bus.publish(
             make_event(
                 EventType.SETTINGS_UPDATED,
@@ -617,6 +651,9 @@ class VesperaCore:
                 await task
         self._tasks.clear()
         self._runtime_tasks.clear()
+        if self.dashboard is not None:
+            self.dashboard.stop()
+            self.dashboard = None
         self.interrupts.detach()
         await self.bus.stop()
         if self._owns_memory:
@@ -663,7 +700,24 @@ class VesperaCore:
     ) -> FocusSnapshot:
         """Feed one foreground-window sample into the focus tracker."""
 
+        if app:
+            self.habits.observe(app.lower(), at=now)
         return self.focus.observe(app, title, now=now)
+
+    def _register_user_actions(self) -> None:
+        """Load `user_actions.json` from the data directory, if the owner made one."""
+
+        path = self._data_dir / "user_actions.json"
+        if not path.exists():
+            return
+        try:
+            count = register_user_actions(self.actions, path)
+        except Exception:
+            log.warning("user action file rejected: %s", path, exc_info=True)
+            return
+        self.user_action_count = count
+        if count:
+            log.info("registered %d user-defined action(s)", count)
 
     async def _on_window_focus(self, event: Any) -> None:
         payload = getattr(event, "payload", None) or {}
@@ -724,7 +778,26 @@ class VesperaCore:
             dials=self.relationship.dials,
             interrupted=interrupted is not None,
             interruption_reaction=interrupted.reaction if interrupted else "",
+            active_app=self.focus.snapshot().app,
+            extra_rules=tuple(self._context_rules()),
         )
+
+    def _context_rules(self) -> list[str]:
+        """Live facts she may bring up: a date that matters, something you once said."""
+
+        rules: list[str] = []
+        now = self._clock()
+        for date, days in self.timeline.upcoming(days=1, now=now)[:1]:
+            when = "today" if days == 0 else "tomorrow"
+            rules.append(
+                f"{date.label} is {when}. Mention it once, warmly, without making a scene."
+            )
+        callback = self._last_callback or self.timeline.best_callback(now=now)
+        if callback is not None and callback.weight >= 0.5:
+            rules.append(
+                "You may refer back to this once, only if it fits: " + callback.text
+            )
+        return rules
 
     async def generate_reply(
         self,
@@ -752,7 +825,7 @@ class VesperaCore:
                 )
             ctx = self._prompt_context(interrupted=self._last_interruption)
             if turn_hint:
-                ctx = replace(ctx, extra_rules=(turn_hint,))
+                ctx = replace(ctx, extra_rules=(*ctx.extra_rules, turn_hint))
             messages: list[ChatMessage] = [
                 ChatMessage("system", system_message(ctx)),
                 *self._conversation[-self._history_limit :],
@@ -923,6 +996,8 @@ class VesperaCore:
         moment = self._clock() if now is None else now
         hour = dt.datetime.fromtimestamp(moment).hour
         focus = self.focus.snapshot(now=moment)
+        self._last_callback = self.timeline.best_callback(now=moment)
+        routine = self.habits.predict(now=moment)
         ctx = ProactiveContext(
             now_hour=hour,
             idle_seconds=self.idle_seconds,
@@ -947,6 +1022,10 @@ class VesperaCore:
                     "hour": hour,
                     "activity": focus.activity,
                     "interruption_budget": focus.interruption_budget,
+                    "callback": self._last_callback.as_payload()
+                    if self._last_callback is not None
+                    else None,
+                    "routine": routine.as_payload() if routine is not None else None,
                 },
             )
         )
@@ -996,7 +1075,7 @@ class VesperaCore:
         snapshot: RelationshipSnapshot = self.relationship.snapshot()
         vram: VRAMSnapshot = self.vram.snapshot()
         return {
-            "version": "0.4.0",
+            "version": "0.5.0",
             "tier": self.profile.tier,
             "started": self._started,
             "subsystems": [status.as_dict() for status in self.subsystems],
@@ -1028,6 +1107,18 @@ class VesperaCore:
             "affect": self._last_affect.as_payload() if self._last_affect is not None else None,
             "wake_word": self._last_wake.as_payload() if self._last_wake is not None else None,
             "focus": self.focus.snapshot().as_payload(),
+            "activation": self.activation.state.value,
+            "callback": self._last_callback.as_payload()
+            if self._last_callback is not None
+            else None,
+            "timeline": [
+                {"date": date.as_payload(), "days": days}
+                for date, days in self.timeline.upcoming(days=14)[:6]
+            ],
+            "habits": self.habits.profile().as_payload(),
+            "journal": self.journal.stats(),
+            "actions": {"catalog": len(self.actions), "user_defined": self.user_action_count},
+            "dashboard": self.dashboard.status() if self.dashboard is not None else None,
         }
 
     async def run_maintenance(self) -> None:
@@ -1042,7 +1133,33 @@ class VesperaCore:
         pruned = self.memory.prune_episodes()
         if pruned:
             log.info("memory pruned %d summarised episodes", pruned)
+        entry = self._write_journal_entry()
+        if entry is not None:
+            log.info("journal entry for %s (%s)", entry.day, entry.mood)
         await self.vram.publish_snapshot()
+
+    def _write_journal_entry(self) -> JournalEntry | None:
+        """One short entry per day, in her voice, kept locally."""
+
+        summary = self.session.summary()
+        lines = [
+            f"Turns {summary.get('turns', 0)} · interruptions {summary.get('interruptions', 0)}",
+            f"Bond {self.relationship.bond:.2f} at tier {self.relationship.intimacy_tier}",
+        ]
+        if self._last_affect is not None and self._last_affect.hits:
+            lines.append("What landed: " + ", ".join(self._last_affect.hits[:3]))
+        highlights = [text for _id, text, _ts in self.memory.summaries(limit=2)]
+        try:
+            return self.journal.write(
+                mood=self.relationship.tone,
+                tone=self.relationship.tone,
+                intimacy_tier=self.relationship.intimacy_tier,
+                lines=lines,
+                highlights=highlights,
+            )
+        except OSError:
+            log.warning("journal write failed", exc_info=True)
+            return None
 
 
 def _safe_pid() -> int:
@@ -1069,6 +1186,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mobile", action="store_true", help="serve the phone companion on the LAN")
     parser.add_argument("--mobile-host", default="0.0.0.0", help="phone companion bind address")
     parser.add_argument("--mobile-port", type=int, default=8790, help="phone companion port")
+    parser.add_argument(
+        "--dashboard", action="store_true", help="serve the loopback operator dashboard"
+    )
     parser.add_argument("--model", default=None, help="path to a local .gguf model")
     parser.add_argument("--ollama", default=None, help="Ollama model name to use instead of GGUF")
     parser.add_argument("--duration", type=float, default=None, help="run for N seconds then exit")
@@ -1101,6 +1221,7 @@ async def _async_main(args: argparse.Namespace) -> int:
         llm=llm,
         settings_path=args.settings,
         enable_runtime_loops=bool(args.runtimes),
+        dashboard=bool(getattr(args, "dashboard", False)),
     )
     server = None
     if args.overlay:

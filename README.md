@@ -7,7 +7,7 @@
 A 100% local, multi-modal 3D companion for Windows 11 — her own voice, her own
 memory, her own moods, and a renderer you can replace.
 
-<img alt="tests" src="https://img.shields.io/badge/tests-652_passing-7ee0b0?style=flat-square&labelColor=141017">
+<img alt="tests" src="https://img.shields.io/badge/tests-872_passing-7ee0b0?style=flat-square&labelColor=141017">
 <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-7fb4ff?style=flat-square&labelColor=141017&logo=python&logoColor=white">
 <img alt="windows" src="https://img.shields.io/badge/platform-Windows_11-7fb4ff?style=flat-square&labelColor=141017&logo=windows11&logoColor=white">
 <img alt="godot" src="https://img.shields.io/badge/renderer-Godot_4.3-478cbf?style=flat-square&labelColor=141017&logo=godotengine&logoColor=white">
@@ -17,6 +17,8 @@ memory, her own moods, and a renderer you can replace.
 <a href="#quick-start">Quick start</a> ·
 <a href="#architecture">Architecture</a> ·
 <a href="#perception">Perception</a> ·
+<a href="#companion-depth">Depth</a> ·
+<a href="#voice-activation">Listening</a> ·
 <a href="#memory">Memory</a> ·
 <a href="#hardware-tiers">Hardware</a> ·
 <a href="#safety-model">Safety</a> ·
@@ -50,9 +52,9 @@ on one machine. No endpoint to configure, no account, no key, no telemetry.
 
 | | Value | Canonical source |
 | --- | --- | --- |
-| Application Python | **19,080 lines** across **47 modules** in 6 packages | [docs/REFERENCE.md](docs/REFERENCE.md) |
-| Test code | **≈7.7k lines** in **21 modules** | `tests/` |
-| Tests | **652 passing, 1 skipped** | `pytest` — the skip is the optional `PyYAML` check |
+| Application Python | **21,428 lines** across **53 modules** in 6 packages | [docs/REFERENCE.md](docs/REFERENCE.md) |
+| Test code | **≈9.7k lines** in **27 modules** | `tests/` |
+| Tests | **872 passing, 1 skipped** | `pytest` — the skip is the optional `PyYAML` check |
 | Desktop actions | **60**, each with a risk tier and a cooldown | `config/desktop_actions.json` |
 | Avatar rig | **52 ARKit blendshapes**, 14 emotion presets | `avatar_3d/expressions.py` |
 | Affect lexicon | **145 weighted terms** in 4 languages | `brain/affect.py` |
@@ -180,6 +182,57 @@ and a title change inside the same app never splits a session.
 
 ---
 
+## Companion depth
+
+<p align="center">
+  <img src="docs/assets/personality-loop.svg" alt="Four readers feed one persistent state, which produces prompt rules, a proactive gate and the tools you watch her with" width="100%">
+</p>
+
+Three things make her feel like someone with a life between turns instead of a turn
+machine: she keeps dates, she keeps a diary, and she learns when you work.
+
+### Dates and callbacks
+
+| You say | She stores | What she does with it |
+| --- | --- | --- |
+| "my birthday is March 3" | a `date:birthday` fact, `03-03` | mentions it on the day and the day before, once |
+| "the deadline is 2027-01-15" | a `date:deadline`, with the year | reminds you the morning of |
+| "our anniversary is 6/12" | a `date:anniversary` | remembers it every year, leap-aware |
+| a passing mention | an episode | can bring it back weeks later, with a weight |
+
+Callbacks are gated by age and importance: nothing from the last week counts, and a
+weak mention never reaches the prompt. `vespera timeline` shows what is coming and
+which callback she would actually use right now.
+
+### The journal
+
+Once a day, during maintenance, she writes a short entry in her own voice: how the
+day went, where the bond is, the last thing that landed. It is a JSONL file next to
+the database — one line per local day, idempotent (a restart cannot duplicate a
+day), pruned to 400 entries, readable without her.
+
+```bash
+vespera journal            # the last five entries
+vespera journal --digest   # a week at a glance
+vespera journal --json     # machine-readable
+```
+
+### Routines
+
+`brain/habits.py` weights every window sample by exponential decay into a 24×7 grid
+and predicts what you are doing this hour. Two uses: the proactive score stops
+guessing, and `is_unusual()` can notice that you are in the editor at 3 AM.
+
+| Property | Value |
+| --- | --- |
+| Half-life | 14 days, configurable |
+| Kernel | ±1 hour at quarter weight |
+| Minimum evidence | 8 observations before it predicts anything |
+| Confidence | sample count × separation between the top two activities |
+| Forgetting | old routines fade by themselves; nothing is ever reset |
+
+---
+
 ## Memory
 
 <p align="center">
@@ -219,6 +272,51 @@ vespera backup list
 vespera backup verify
 vespera backup restore vespera-memory-20261203-221320-manual.db
 ```
+
+---
+
+## Voice activation
+
+<p align="center">
+  <img src="docs/assets/activation-flow.svg" alt="The listening window as a state machine: idle, armed, listening, command and timeout" width="100%">
+</p>
+
+The wake word does not just strip a phrase from a transcript — it opens a window.
+`voice/activation.py` owns that window with an injected clock, so she cannot get
+stuck listening forever and a television in the next room cannot keep her awake.
+
+| From | Event | To | Why it matters |
+| --- | --- | --- | --- |
+| idle | a voice starts | armed | she is paying attention, not transcribing |
+| armed | speech continues, or a transcript arrives | listening | the phrase was the start of the command |
+| listening | speech ends, or a transcript arrives | command | one turn, then straight back to idle |
+| armed | window expires (6 s) | timeout | she stops listening |
+| listening | silence after a partial utterance (1.2 s) | timeout | half a sentence is not a command |
+| listening | the 20 s cap | command or timeout | a stuck microphone cannot hold the turn |
+
+`COMMAND` and `TIMEOUT` are update-only states: by the time you read `flow.state`
+the flow is already `IDLE`, so a second transcript can never feed a finished
+window. Nothing here needs a wake-word model on the GPU — it is the same text gate
+from `brain`, with a clock.
+
+---
+
+## The dashboard
+
+`vespera-core --dashboard` serves a read-only panel on `http://127.0.0.1:8791`.
+This is the operator view, not the phone: no pairing, no LAN, no writes, no menu.
+
+| Route | Returns |
+| --- | --- |
+| `/` | the page: state, relationship axes, focus, VRAM, memory, turns, journal digest |
+| `/api/status` | the same `status()` payload the CLI prints, capped at 64 KiB |
+| `/api/journal` | the seven-day digest as text |
+| anything else | 404, and 405 for a non-GET |
+
+The entire auth model is the bind address plus a per-request loopback check — which
+is exactly why the server refuses to start on a non-loopback host, and why the page
+loads not one byte from another origin (CSP `default-src 'none'`, no CDN, no fonts,
+no images, every value written with `textContent`).
 
 ---
 
@@ -295,6 +393,32 @@ Antics escalate through five defined stages with per-stage cooldowns and popup
 caps; `stand_down()` clears all of them instantly and unconditionally. The watchdog
 only ever ensures the companion **restarts** — it has no path to override a
 permission.
+
+---
+
+## Your own actions
+
+Drop a `user_actions.json` into the data directory and your actions appear in the
+catalog, behind the same gate as the built-ins.
+
+```json
+{"version": 1, "actions": [
+  {"id": "open-notes", "label": "Open my notes", "command": ["notepad.exe"],
+   "category": "app", "risk": "safe", "confirm": false}
+]}
+```
+
+| Rule | Why |
+| --- | --- |
+| ids are namespaced `user.` | a file cannot shadow a built-in |
+| unknown keys are rejected | a typo is an error, not a silent default |
+| arguments with shell metacharacters are rejected | a future executor cannot be injected |
+| `destructive` needs `allow_destructive` **and** `confirm` | the ladder applies to your file too |
+| at most 32, validated before anything registers | no half-registered catalog |
+
+See [config/user_actions.example.json](config/user_actions.example.json). Declaring
+an action is finished work; executing it on Windows is one of the ❌ rows in the
+ledger below, because no executor has been run yet.
 
 ---
 
@@ -411,9 +535,11 @@ pwsh -File installer/build_setup.ps1 -Version 0.4.0
 | `vespera status` | effective settings, live relationship, last affect read and focus snapshot |
 | `vespera actions` | the action catalog, filterable by `--risk safe\|playful\|intrusive\|destructive` |
 | `vespera memory` | the memory ledger; `--recall "query"` for a cosine search |
+| `vespera journal` | her private journal: entries, `--digest`, `--json` |
+| `vespera timeline` | upcoming dates and the callback she would use |
 | `vespera backup` | `create` · `list` · `verify` · `restore` the memory database |
 | `vespera simulate` | one offline persona turn with the mock backend, no GPU |
-| `vespera-core` | the orchestrator: `--overlay --runtimes --mobile --duration N --json-logs` |
+| `vespera-core` | the orchestrator: `--overlay --runtimes --mobile --dashboard --duration N` |
 
 Full flag list and module catalogue: [docs/REFERENCE.md](docs/REFERENCE.md).
 
@@ -439,7 +565,7 @@ subsystem, and nothing talks to the GPU at import time.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q            # 652 tests, 1 skipped, no hardware
+.venv/bin/python -m pytest -q            # 872 tests, 1 skipped, no hardware
 .venv/bin/python -m ruff check .         # lint and import order
 .venv/bin/python -m tools.render_docs_assets --check   # figures and reference drift
 ```
@@ -452,6 +578,12 @@ subsystem, and nothing talks to the GPU at import time.
 | Wake word | `tests/test_wakeword.py` | fuzzy match, position, stripping, 10k-char input |
 | Focus | `tests/test_focus.py` | sessions, fragmentation decay, interruption budget |
 | Memory and backup | `tests/test_brain.py`, `tests/test_backup.py` | recall, summaries, snapshot/restore, digest refusal |
+| Dates and callbacks | `tests/test_timeline.py` | storage round-trip, year wrap, leap day, callback gating |
+| Journal | `tests/test_journal.py` | one entry per day, corrupt line tolerance, prune, digest |
+| Routines | `tests/test_habits.py` | decay, kernel, confidence, activity cap, state round-trip |
+| Listening window | `tests/test_activation.py` | every transition, expiry, stuck microphone |
+| Dashboard | `tests/test_dashboard.py` | routes, headers, loopback refusal, payload cap |
+| User actions | `tests/test_user_actions.py` | schema, injection rejection, destructive gate, atomic registration |
 | Settings, router, menu | `tests/test_settings.py`, `tests/test_router.py`, `tests/test_menu.py` | every id, every gate, every cooldown |
 | Phone | `tests/test_mobile.py` | pairing, tokens, routes, icons, body caps |
 | Orchestration | `tests/test_runtime_integration.py` | a real core: menu → settings → pacing, affect → axes, focus → silence |
@@ -469,6 +601,8 @@ exists but nobody has executed it on the hardware it targets.
 | Relationship, affect, proactive, permissions | ✅ | unit + integration tests |
 | Settings, router, menu | ✅ | every menu id against a temporary store |
 | Wake word, focus, backup | ✅ | unit tests with fake clocks |
+| Dates, journal, routines, listening window | ✅ | unit + integration tests with fake clocks |
+| Dashboard, user-action loader | ✅ | HTTP tests, schema tests; page never opened in a browser |
 | Runtime loops (avatar / voice / vision) | ✅ | fake transports; real host not run |
 | Brain: prompt, grammar, memory, summaries | ✅ | mock backend + full-turn integration |
 | Pocket: pairing, tokens, routes, icons | ✅ | HTTP tests; **not opened on a physical phone** |
@@ -529,6 +663,7 @@ and generated files are regenerated by one command:
 | Desktop action catalogue | [DESKTOP_ACTIONS_CATALOG.md](DESKTOP_ACTIONS_CATALOG.md) | ✅ yes |
 | Release history | [CHANGELOG.md](CHANGELOG.md) | — |
 | CLI behaviour | `core/cli.py` and this README | — |
+| User-action schema | `config/user_actions.example.json` and `core/user_actions.py` | — |
 
 `tests/test_docs_assets.py` enforces the generated ones: a stale figure, a stale
 reference, a broken link or a table name that no longer exists fails CI.
@@ -602,6 +737,16 @@ which of those you are in.
 No. VRM avatars have their own licences, so `avatar_3d/host` loads whatever you
 point it at. The rig, expressions, wardrobe and hit-testing are generic over
 ARKit-style blendshapes.
+
+</details>
+
+<details>
+<summary><strong>Where does her journal live, and can she read it back?</strong></summary>
+
+Next to the database: `C:\Vespera\data\journal.jsonl`, one JSON object per day. She
+does not quote it back in conversation — it is her record, not a prompt source — but
+`vespera journal` prints it, `--digest` summarises a week, and the dashboard shows
+the same digest. Deleting the file is safe; she starts a new one the next night.
 
 </details>
 
