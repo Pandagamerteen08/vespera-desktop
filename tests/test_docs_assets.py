@@ -127,3 +127,30 @@ def test_every_figure_is_used() -> None:
     prose = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/POCKET.md"))
     unused = [name for name in FIGURES if f"assets/{name}" not in prose]
     assert not unused, f"figures never referenced by a document: {unused}"
+
+
+def test_reference_matches_the_code() -> None:
+    committed = (ROOT / "docs" / GENERATOR.REFERENCE_NAME).read_text(encoding="utf-8")
+    assert committed == GENERATOR.reference_text(), (
+        "docs/REFERENCE.md is stale; run: python -m tools.render_docs_assets"
+    )
+
+
+def test_reference_lists_every_module() -> None:
+    reference = (ROOT / "docs" / GENERATOR.REFERENCE_NAME).read_text(encoding="utf-8")
+    missing = []
+    for package, _purpose in GENERATOR.PACKAGES:
+        for path in sorted((ROOT / package).glob("*.py")):
+            if path.name == "__init__.py":
+                continue
+            if f"`{package}/{path.name}`" not in reference:
+                missing.append(f"{package}/{path.name}")
+    assert not missing, f"modules missing from the reference: {missing}"
+
+
+def test_memory_figure_names_real_tables() -> None:
+    source = (ROOT / "brain" / "memory.py").read_text(encoding="utf-8")
+    figure = (ASSETS / "data-model.svg").read_text(encoding="utf-8")
+    for table in ("episodes", "facts", "summaries", "vectors", "meta"):
+        assert table in figure
+        assert table in source, f"{table} is drawn but does not exist in brain/memory.py"

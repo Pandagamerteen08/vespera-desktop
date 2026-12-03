@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from brain.affect import Affect, AffectAnalyzer, InteractionHint
 from brain.grammar import gbnf_for_schema, normalize, validate
 from brain.llm import (
     ChatMessage,
@@ -36,12 +37,15 @@ from brain.summarizer import (
 )
 
 __all__ = [
+    "Affect",
+    "AffectAnalyzer",
     "ChatMessage",
     "ConversationBuffer",
     "Episode",
     "Fact",
     "GenerationStats",
     "HashedEmbedder",
+    "InteractionHint",
     "LLMBackend",
     "LLMSummarizer",
     "LLMRequest",

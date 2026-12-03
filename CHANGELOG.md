@@ -4,6 +4,49 @@ All notable changes to Vespera are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims at
 semantic versioning once binaries are published.
 
+## [0.4.0] — 2026-12-03
+
+The perception pass: she now reads what you said to her, whether she was
+addressed at all, and how hard you are concentrating — and the memory file grew a
+way back from corruption.
+
+### Added
+
+* **Affect** (`brain/affect.py`) — a deterministic, explainable multilingual
+  scorer: a 145-term lexicon across English, Japanese, Chinese and Spanish with
+  negation windows, intensifier caps and punctuation arousal. It maps an utterance
+  onto a real `core.relationship.Interaction`, so kindness and cruelty move the
+  relationship ledger instead of every turn landing on the same axes. `vespera
+  status` reports the last read, its confidence and the words that fired.
+* **Wake word** (`voice/wakeword.py`) — prefix-only fuzzy matching over Damerau-
+  Levenshtein distance, tolerant of "vesperra" and "hey vesper a", with the
+  command sliced out of the untouched transcript. Never rejects a turn on its own.
+* **Focus** (`vision_desktop/focus.py`) — window samples become sessions, a
+  trailing-window fragmentation score and an interruption budget. Deep work (25
+  minutes settled) sets the budget to zero and the proactive tick returns before
+  it scores anything.
+* **Backups** (`core/backup.py`, `vespera backup create|list|verify|restore`) —
+  `VACUUM INTO` snapshots with SHA-256 sidecars, rotation to seven, a 15-minute
+  throttle, and an atomic restore that refuses a corrupt file.
+* **Generated reference** (`docs/REFERENCE.md`) — module catalogue built by
+  importing the code: packages, exports, line counts and the first line of each
+  module docstring.
+* **Memory figure** (`docs/assets/data-model.svg`) — the SQLite tables and the
+  backup/restore path, drift-checked against `brain/memory.py`.
+
+### Changed
+
+* The orchestrator wires all three readers: wake-phrase stripping before a turn,
+  affect applied through the relationship machine, focus feeding
+  `ProactiveContext.activity` and suppressing proactive output during deep work.
+  `status()` now reports `affect`, `wake_word` and `focus`.
+* **Documentation de-duplicated.** Wire contracts live only in `docs/PROTOCOL.md`
+  and `ARCHITECTURE.md` links to them; the module catalogue lives only in
+  `docs/REFERENCE.md`; the README gained a single-source-of-truth table, a
+  perception section, a security model, a compatibility matrix, performance
+  budgets, an extension guide and a merged testing/verification section.
+* Version bumped to `0.4.0`.
+
 ## [0.3.0] — 2026-12-03
 
 Documentation, packaging and phone-client pass. Core behaviour is unchanged

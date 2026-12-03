@@ -399,6 +399,29 @@ def test_unknown_subcommand_exits_two(capsys) -> None:
     assert excinfo.value.code == 2
 
 
+def test_backup_create_list_and_verify(tmp_path: Path, capsys) -> None:
+    from brain.memory import MemoryStore
+
+    db = tmp_path / "state.db"
+    MemoryStore(db).close()
+    directory = tmp_path / "backups"
+    settings = str(tmp_path / "settings.json")
+    common = ("--db", str(db), "--directory", str(directory), "--settings", settings)
+
+    code, out, _err = _run(capsys, "backup", "create", *common)
+    assert code == 0
+    assert "Backed up" in out
+    assert len(list(directory.glob("*.db"))) == 1
+
+    code, out, _err = _run(capsys, "backup", "list", *common)
+    assert code == 0
+    assert "1 backup(s)" in out
+
+    code, out, _err = _run(capsys, "backup", "verify", *common)
+    assert code == 0
+    assert "verified" in out
+
+
 def test_doctor_default_install_dir_uses_cwd(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "detect_hardware", lambda **_kw: _fake_hardware())

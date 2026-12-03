@@ -30,6 +30,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from brain.affect import Affect, AffectAnalyzer, InteractionHint
 from brain.grammar import REPLY_ENVELOPE_SCHEMA, normalize, reply_grammar, validate
 from brain.llm import ChatMessage, LLMBackend, LLMRequest, MockLLMBackend
 from brain.memory import MemoryStore
@@ -55,6 +56,8 @@ from core.router import ActionRouter
 from core.session import MaintenanceDecider, SessionTracker
 from core.settings import SettingsStore
 from core.vram import ModelSpec, VRAMScheduler, VRAMSnapshot
+from vision_desktop.focus import FocusSnapshot, FocusTracker
+from voice.wakeword import WakeResult, WakeWordGate
 
 log = logging.getLogger(__name__)
 
@@ -245,6 +248,18 @@ class VesperaCore:
         self._session_started = self._clock()
         self._last_proactive: ProactiveIntent | None = None
         self._last_interruption: InterruptionRecord | None = None
+
+        # --- interpretation ------------------------------------------------
+        # Three small readers that look at the person rather than the machine:
+        # what he said (affect), whether he addressed her (wake phrase) and what
+        # he is doing (focus). None of them is allowed to decide anything on its
+        # own; they only annotate a turn or adjust an existing gate.
+        self.affect = AffectAnalyzer()
+        self.wake_word = WakeWordGate()
+        self.focus = FocusTracker(clock=self._monotonic)
+        self._last_affect: Affect | None = None
+        self._last_wake: WakeResult | None = None
+        self._focus_subscribed = False
 
         # --- language model ------------------------------------------------
         self.llm: LLMBackend = llm or MockLLMBackend(
@@ -550,6 +565,9 @@ class VesperaCore:
         if not self._interrupt_subscribed:
             self.bus.subscribe(EventType.ASSISTANT_INTERRUPTED, self._on_interrupted)
             self._interrupt_subscribed = True
+        if not self._focus_subscribed:
+            self.bus.subscribe(EventType.DESKTOP_WINDOW_FOCUS, self._on_window_focus)
+            self._focus_subscribed = True
         if self._enable_runtime_loops:
             if self.avatar_runtime is not None:
                 self._runtime_tasks.append(
@@ -639,6 +657,20 @@ class VesperaCore:
     # -- interaction --------------------------------------------------------
     def note_activity(self) -> None:
         self._last_user_turn = self._clock()
+
+    def note_window(
+        self, app: str, title: str = "", *, now: float | None = None
+    ) -> FocusSnapshot:
+        """Feed one foreground-window sample into the focus tracker."""
+
+        return self.focus.observe(app, title, now=now)
+
+    async def _on_window_focus(self, event: Any) -> None:
+        payload = getattr(event, "payload", None) or {}
+        window = payload.get("window") if isinstance(payload, Mapping) else None
+        if not isinstance(window, Mapping):
+            return
+        self.note_window(str(window.get("process") or ""), str(window.get("title") or ""))
 
     @property
     def idle_seconds(self) -> float:
@@ -780,6 +812,12 @@ class VesperaCore:
     ) -> ReplyEnvelope:
         """Full turn: reply, remember, update relationship, update avatar."""
 
+        # The wake gate never rejects a turn on its own: when it hears a phrase it
+        # strips it, so "Vespera, what time is it?" reaches the model as a command.
+        self._last_wake = self.wake_word.check(text)
+        if self._last_wake.triggered and self._last_wake.command:
+            text = self._last_wake.command
+
         self.session.begin_user_turn(text)
         envelope = await self.generate_reply(text, language=language, turn_hint=turn_hint)
         self.session.end_assistant_turn(emotion=envelope.emotion)
@@ -801,6 +839,16 @@ class VesperaCore:
         if word_count >= 6:
             self.relationship.apply(Interaction.QUALITY_CONVERSATION, now=self._clock())
         self.relationship.apply(Interaction.LET_HER_FINISH, now=self._clock())
+
+        # What he actually said moves the needle: "you are amazing" and "you are
+        # useless" used to land on the same axes because nothing read the words.
+        self._last_affect = self.affect.analyze(text)
+        if self._last_affect.interaction is not InteractionHint.NEUTRAL:
+            self.relationship.apply(
+                self._last_affect.interaction,
+                magnitude=self.affect.magnitude(self._last_affect),
+                now=self._clock(),
+            )
         self._persist_state()
         self.bus.publish_nowait(
             make_event(
@@ -810,6 +858,7 @@ class VesperaCore:
                     "tone": self.relationship.tone,
                     "tier": self.relationship.intimacy_tier,
                     "bond": self.relationship.bond,
+                    "affect": self._last_affect.as_payload(),
                 },
             )
         )
@@ -873,6 +922,7 @@ class VesperaCore:
     async def proactive_tick(self, *, now: float | None = None) -> ProactiveIntent | None:
         moment = self._clock() if now is None else now
         hour = dt.datetime.fromtimestamp(moment).hour
+        focus = self.focus.snapshot(now=moment)
         ctx = ProactiveContext(
             now_hour=hour,
             idle_seconds=self.idle_seconds,
@@ -885,6 +935,7 @@ class VesperaCore:
             tone=self.relationship.tone,
             intimacy_tier=self.relationship.intimacy_tier,
             proactivity=self.runtime.persona.proactivity,
+            activity=focus.activity,
         )
         await self.bus.publish(
             make_event(
@@ -894,9 +945,15 @@ class VesperaCore:
                     "idle_seconds": ctx.idle_seconds,
                     "tone": ctx.tone,
                     "hour": hour,
+                    "activity": focus.activity,
+                    "interruption_budget": focus.interruption_budget,
                 },
             )
         )
+        if focus.interruption_budget == 0:
+            # Deep work beats affection: an interruption is never worth this.
+            log.debug("proactive suppressed during deep work (%.0fs)", focus.seconds)
+            return None
         intents = self.proactive.evaluate(ctx)
         for intent in intents:
             if not self._intent_allowed(intent):
@@ -939,7 +996,7 @@ class VesperaCore:
         snapshot: RelationshipSnapshot = self.relationship.snapshot()
         vram: VRAMSnapshot = self.vram.snapshot()
         return {
-            "version": "0.3.0",
+            "version": "0.4.0",
             "tier": self.profile.tier,
             "started": self._started,
             "subsystems": [status.as_dict() for status in self.subsystems],
@@ -968,6 +1025,9 @@ class VesperaCore:
             },
             "overlay_server": self.overlay_server.status() if self.overlay_server is not None else None,
             "mobile": self.mobile_server.status() if self.mobile_server is not None else None,
+            "affect": self._last_affect.as_payload() if self._last_affect is not None else None,
+            "wake_word": self._last_wake.as_payload() if self._last_wake is not None else None,
+            "focus": self.focus.snapshot().as_payload(),
         }
 
     async def run_maintenance(self) -> None:

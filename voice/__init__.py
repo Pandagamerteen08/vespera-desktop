@@ -48,10 +48,12 @@ from voice.vad import (
     VoiceActivityDetector,
     frame_rms,
 )
+from voice.wakeword import DEFAULT_PHRASES, WakeResult, WakeWordGate
 
 __all__ = [
     "ARPABET_VOWELS",
     "DEFAULT_FRAME_SAMPLES",
+    "DEFAULT_PHRASES",
     "DEFAULT_SAMPLE_RATE",
     "EnergyVAD",
     "FasterWhisperSTT",
@@ -81,6 +83,8 @@ __all__ = [
     "VisemeFrame",
     "VisemeTimeline",
     "VoiceActivityDetector",
+    "WakeResult",
+    "WakeWordGate",
     "WindowsMediaSession",
     "XTTSAdapter",
     "estimate_phonemes_from_text",

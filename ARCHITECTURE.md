@@ -146,55 +146,32 @@ the multilingual MiniLM ONNX embedder plugs into the same protocol.
 
 ### Core ↔ overlay (WebSocket, loopback only, protocol v1)
 
-Messages are `{"v": 1, "type": "<namespace>.<name>", ...}` and capped at 64 KiB.
-
-Core → host: `overlay.configure`, `overlay.menu`, `overlay.quit`,
-`avatar.frame`, `avatar.viseme`, `avatar.hitmask`.
-
-Host → core: `host.hello`, `menu.open`, `menu.select`.
-
-`menu.select` may carry a `value` for sliders and choices; the core applies it
-through `MenuController`, persists the override and re-sends `overlay.menu`.
-`OverlayServer.send()` broadcasts to every connected peer and returns the
-accepted count; the legacy `channel.sent` list is diagnostic history, not the
-delivery path.
+Envelope `{"v": 1, "type": "<namespace>.<name>", ...}`, 64 KiB cap, loopback peers
+only. The message tables, `menu.select` semantics, failure behaviour and the
+versioning policy live in [docs/PROTOCOL.md](docs/PROTOCOL.md); transport and menu
+routing live in `core/ipc.py`.
 
 ### Core ↔ phone (HTTP + bearer token, LAN only)
 
-`vespera-core --mobile` starts `core.mobile.MobileServer`: a stdlib threading
-HTTP server that serves a mobile web app and `/api/pair|status|chat|menu`. The
-six-digit code printed on the PC is exchanged once for a bearer token; every API
-call must carry `X-Vespera-Token`, failures are throttled per address, and the
-server sends no CORS headers, so a random website cannot drive the LAN endpoint
-from the phone's browser. Requests are marshalled onto the core's event loop by
-`MobileBridge`, keeping SQLite and persona state single-threaded. The status
-payload is curated and never includes filesystem paths.
+`vespera-core --mobile` starts `core.mobile.MobileServer`, a stdlib threading
+HTTP server serving the phone app and `/api/*`. Pairing, the route table, response
+headers and the per-address throttle are specified in
+[docs/PROTOCOL.md](docs/PROTOCOL.md); installation, limits and troubleshooting in
+[docs/POCKET.md](docs/POCKET.md).
 
 ### Core ↔ watchdog (named pipe, 500 ms)
 
-`\\.\pipe\VesperaCoreHeartbeat`, one JSON line per beat with sequence number.
-Three missed beats trigger one `WATCHDOG_HEARTBEAT_LOST` event and a backoff
-restart; the monitor re-arms on the next beat without flapping.
-
-Field-level contracts, version negotiation and the watchdog pipe framing live in
-[docs/PROTOCOL.md](docs/PROTOCOL.md); the phone guide, including iOS installation,
-is [docs/POCKET.md](docs/POCKET.md).
-
-### Shared memory
-
-A length-prefixed (`<II` = length, sequence) JSON frame in a named mapping is
-provided for high-rate viseme streams where sockets add jitter. Torn frames are
-skipped by sequence check, which is correct for animation data.
+`\\.\pipe\VesperaCoreHeartbeat`, one JSON line per beat. Three missed beats trigger
+one `WATCHDOG_HEARTBEAT_LOST` event and a backoff restart; the monitor re-arms on
+the next beat without flapping. Framing and the shared-memory fast path for
+high-rate viseme streams are documented in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## 8. Desktop control and safety
 
 Actions are declared in `vision_desktop.actions` and exported to
-`config/desktop_actions.json` / `DESKTOP_ACTIONS_CATALOG.md`. gating order:
-
-```
-kill-switch → user speaking → destructive confirmation → capability flag
-            → control level → per-action cooldown → allow
-```
+`config/desktop_actions.json` / `DESKTOP_ACTIONS_CATALOG.md`. The gate order is
+fixed and is printed once, in the README's safety section; `core.router.ActionRouter`
+is its only implementation.
 
 `core.router.ActionRouter` is the single executor for this order: proactive
 intents, antics and menu-driven actions all resolve to action ids, and no

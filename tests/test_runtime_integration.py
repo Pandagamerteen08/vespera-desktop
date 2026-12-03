@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 from brain.memory import MemoryStore
+from core.events import EventType, make_event
 from core.ipc import InMemoryOverlayServer
 from core.orchestrator import VesperaCore
 from core.settings import SettingsStore
@@ -26,7 +27,7 @@ def test_core_has_router_menu_and_session(tmp_path: Path) -> None:
         assert status["menu"] is not None
         assert status["router"]["registered"] == 0
         assert status["session"]["turns"] == 0
-        assert status["version"] == "0.3.0"
+        assert status["version"] == "0.4.0"
     finally:
         memory.close()
 
@@ -65,6 +66,73 @@ def test_proactive_actions_are_routed(tmp_path: Path) -> None:
         assert outcome.ok
         assert core.expressions.preset == "jealous"
         assert core.session.summary()["turns"] == 0
+    finally:
+        memory.close()
+
+
+def test_a_compliment_moves_affection(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        before = core.relationship.axes.affection
+        asyncio.run(core.handle_transcript("you are honestly so cute about this"))
+        assert core.relationship.axes.affection > before
+        status = core.status()
+        assert status["affect"]["interaction"] == "compliment"
+        assert status["affect"]["hits"]
+    finally:
+        memory.close()
+
+
+def test_an_insult_costs_affection_and_raises_irritation(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        affection = core.relationship.axes.affection
+        irritation = core.relationship.axes.irritation_anger
+        asyncio.run(core.handle_transcript("you are useless and stupid, honestly"))
+        assert core.relationship.axes.affection < affection
+        assert core.relationship.axes.irritation_anger > irritation
+        assert core.status()["affect"]["interaction"] == "insult"
+    finally:
+        memory.close()
+
+
+def test_wake_phrase_is_stripped_before_the_turn(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        asyncio.run(core.handle_transcript("Vespera, what time is it?"))
+        wake = core.status()["wake_word"]
+        assert wake["triggered"] is True
+        assert wake["command"] == "what time is it?"
+        assert core.session.summary()["turns"] > 0
+    finally:
+        memory.close()
+
+
+def test_deep_work_silences_proactive_behaviour(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        core.note_window("Code.exe", "orchestrator.py", now=0.0)
+        later = core.note_window("Code.exe", "orchestrator.py", now=1600.0)
+        assert later.activity == "deep_work"
+        assert later.interruption_budget == 0
+        assert asyncio.run(core.proactive_tick(now=1600.0)) is None
+        assert core.status()["focus"]["activity"] == "deep_work"
+    finally:
+        memory.close()
+
+
+def test_window_focus_event_feeds_the_focus_tracker(tmp_path: Path) -> None:
+    core, _store, memory = _core(tmp_path)
+    try:
+        event = make_event(
+            EventType.DESKTOP_WINDOW_FOCUS,
+            source="vision",
+            payload={"window": {"process": "Code.exe", "title": "notes.md"}},
+        )
+        asyncio.run(core._on_window_focus(event))
+        focus = core.status()["focus"]
+        assert focus["app"] == "Code.exe"
+        assert focus["interruption_budget"] >= 1
     finally:
         memory.close()
 

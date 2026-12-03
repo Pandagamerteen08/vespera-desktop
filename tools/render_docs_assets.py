@@ -19,6 +19,8 @@ two runs on two machines produce byte-identical files.
 from __future__ import annotations
 
 import argparse
+import importlib
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -620,6 +622,161 @@ def pocket_flow() -> str:
 
 
 # ---------------------------------------------------------------------------
+# figure 5 — memory, backups and the restore path
+# ---------------------------------------------------------------------------
+def data_model() -> str:
+    tables = [
+        ("episodes", "every turn and observation"),
+        ("facts", "subject · predicate · object"),
+        ("summaries", "rolling narrative covers"),
+        ("vectors", "float32 embeddings"),
+        ("meta", "relationship, tier, schema"),
+    ]
+    body: list[str] = [
+        text(56, 64, "Memory, backups and the way back", size=26, weight=700),
+        text(
+            56,
+            94,
+            "One SQLite file is the whole relationship. There is no cloud copy, so the snapshot path is part of the design.",
+            size=13,
+            fill=MUTED,
+        ),
+        rect(56, 140, 720, 400, fill=PANEL_ALT, rx=20),
+        text(84, 178, "vespera_state.db", size=17, weight=700, family=MONO),
+        text(84, 200, "SQLite · WAL · one writer, no server", size=12, fill=MUTED),
+    ]
+    for index, (name, note) in enumerate(tables):
+        y = 224 + index * 62
+        body.append(rect(84, y, 664, 52, fill=PANEL, rx=10))
+        body.append(text(100, y + 22, name, size=13, weight=650, family=MONO))
+        body.append(text(220, y + 22, note, size=12, fill=MUTED))
+        body.append(text(730, y + 22, "→", size=12, fill=ROSE, anchor="end", family=MONO))
+
+    # backup column
+    body += [
+        rect(824, 140, 520, 400, fill=PANEL_ALT, rx=20),
+        text(852, 178, "backups/", size=17, weight=700, family=MONO),
+        text(852, 200, "VACUUM INTO · SHA-256 sidecar · rotate to 7", size=12, fill=MUTED),
+    ]
+    for index, (label, stamp) in enumerate(
+        [("newest", "-221320"), ("previous", "-214005"), ("older", "-205112")]
+    ):
+        y = 224 + index * 62
+        body.append(rect(852, y, 464, 52, fill=PANEL, rx=10))
+        body.append(
+            text(868, y + 22, f"vespera-memory-20261203{stamp}-{label}.db", size=12, family=MONO)
+        )
+        body.append(text(868, y + 40, ".sha256 verified on every restore", size=10.5, fill=MUTED))
+
+    body += [
+        line(776, 320, 850, 320, stroke=MINT, width=1.8, marker="arrow-mint"),
+        text(788, 308, "create", size=10.5, fill=MINT, anchor="middle", family=MONO),
+        line(850, 470, 776, 470, stroke=ROSE, width=1.8, marker="arrow-rose"),
+        text(814, 492, "restore (refused on a digest mismatch)", size=10.5, fill=ROSE, anchor="middle"),
+        # retention note
+        rect(56, 566, 1288, 60, fill=PANEL, rx=14),
+        text(
+            84,
+            602,
+            "create() is throttled to one snapshot per 15 minutes unless forced; restore writes atomically through os.replace.",
+            size=12,
+            fill=TEXT,
+        ),
+        text(
+            56,
+            656,
+            "Source: brain/memory.py (schema) and core/backup.py (snapshot policy). tests/test_docs_assets.py checks every table name above still exists in the code.",
+            size=11.5,
+            fill=MUTED,
+        ),
+    ]
+    return canvas(1400, 690, "Memory model and backup path", body)
+
+
+# ---------------------------------------------------------------------------
+# generated reference document
+# ---------------------------------------------------------------------------
+REFERENCE_NAME = "REFERENCE.md"
+PACKAGES: tuple[tuple[str, str], ...] = (
+    ("core", "orchestration, policy and I/O"),
+    ("brain", "language model, prompt, memory"),
+    ("voice", "VAD, recognition, synthesis, wake word"),
+    ("vision_desktop", "capture, telemetry, actions, focus"),
+    ("avatar_3d", "expressions, wardrobe, hit-testing, protocol"),
+    ("watchdog", "supervision and Task Scheduler"),
+)
+
+
+def _public_names(module: Any) -> list[str]:
+    declared = getattr(module, "__all__", None)
+    if declared is not None:
+        return list(declared)
+    names = []
+    for name, value in vars(module).items():
+        if name.startswith("_") or inspect.ismodule(value):
+            continue
+        names.append(name)
+    return sorted(names)
+
+
+def _module_rows(package: str) -> list[tuple[str, int, int, str]]:
+    rows: list[tuple[str, int, int, str]] = []
+    for path in sorted((ROOT / package).glob("*.py")):
+        if path.name == "__init__.py":
+            continue
+        module = importlib.import_module(f"{package}.{path.stem}")
+        lines = len(path.read_text(encoding="utf-8").splitlines())
+        summary = (inspect.getdoc(module) or "").splitlines()
+        title = summary[0].replace("|", "\\|") if summary else "—"
+        rows.append((path.name, len(_public_names(module)), lines, title))
+    return rows
+
+
+def reference_text() -> str:
+    """A module catalogue built by importing the code, never by hand."""
+
+    lines = [
+        "# Reference",
+        "",
+        "> Generated by `python -m tools.render_docs_assets` from the code itself.",
+        "> Do not edit by hand: `tests/test_docs_assets.py` fails when this file drifts",
+        "> from the modules it describes.",
+        "",
+        "## Packages",
+        "",
+        "| Package | Modules | Lines | Responsibility |",
+        "| --- | ---: | ---: | --- |",
+    ]
+    catalogues: dict[str, list[tuple[str, int, int, str]]] = {}
+    for package, purpose in PACKAGES:
+        rows = _module_rows(package)
+        catalogues[package] = rows
+        lines.append(
+            f"| `{package}/` | {len(rows)} | {sum(row[2] for row in rows):,} | {purpose} |"
+        )
+    total_modules = sum(len(rows) for rows in catalogues.values())
+    total_lines = sum(row[2] for rows in catalogues.values() for row in rows)
+    lines += [
+        f"| **total** | **{total_modules}** | **{total_lines:,}** | |",
+        "",
+        "Counts cover module files only (a package's `__init__.py` is not a module).",
+        "",
+    ]
+    for package, _purpose in PACKAGES:
+        rows = catalogues[package]
+        lines += [
+            f"## `{package}/`",
+            "",
+            "| Module | Exports | Lines | First line of its docstring |",
+            "| --- | ---: | ---: | --- |",
+        ]
+        for name, exports, count, title in rows:
+            lines.append(f"| `{package}/{name}` | {exports} | {count:,} | {title} |")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+# ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
 FIGURES = {
@@ -627,6 +784,7 @@ FIGURES = {
     "turn-pipeline.svg": turn_pipeline,
     "vram-budget.svg": vram_budget,
     "pocket-flow.svg": pocket_flow,
+    "data-model.svg": data_model,
 }
 
 
@@ -642,16 +800,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=ASSETS, help="output directory")
     args = parser.parse_args(argv)
 
+    documents: dict[Path, str] = {args.out / name: svg for name, svg in render_all().items()}
+    documents[args.out.parent / REFERENCE_NAME] = reference_text()
+
     stale: list[str] = []
-    for name, svg in render_all().items():
-        target = args.out / name
+    for target, body in documents.items():
         if args.check:
             current: Any = target.read_text(encoding="utf-8") if target.exists() else None
-            if current != svg:
-                stale.append(name)
+            if current != body:
+                stale.append(target.name)
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(svg, encoding="utf-8")
+        target.write_text(body, encoding="utf-8")
         print(f"wrote {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target}")
 
     if stale:

@@ -50,6 +50,7 @@ from .capture import (
     ScreenCapturer,
     enumerate_monitors,
 )
+from .focus import FocusSession, FocusSnapshot, FocusTracker
 from .killswitch import HOTKEY, HotkeyBinding, KillSwitch
 from .telemetry import (
     AppCategory,
@@ -98,6 +99,9 @@ __all__ = [
     "DesktopAction",
     "DesktopTriggerPolicy",
     "DodgeParams",
+    "FocusSession",
+    "FocusSnapshot",
+    "FocusTracker",
     "Frame",
     "FrameRing",
     "GateDecision",

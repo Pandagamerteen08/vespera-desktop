@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vespera"
-version = "0.3.0"
+version = "0.4.0"
 description = "Vespera — a 100% local, multi-modal 3D desktop companion for Windows 11."
 readme = "README.md"
 requires-python = ">=3.11"

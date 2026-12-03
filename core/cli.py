@@ -9,6 +9,7 @@ of calling ``sys.exit`` so they are testable.
     vespera status     effective settings summary
     vespera actions    desktop action catalog with risk levels
     vespera memory     inspect or query the local memory ledger
+    vespera backup     snapshot, verify or restore the memory database
     vespera simulate   run one offline persona turn
 """
 
@@ -307,6 +308,74 @@ def _cmd_status(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# backup
+# ---------------------------------------------------------------------------
+def _cmd_backup(args: argparse.Namespace) -> int:
+    from core.backup import BackupPolicy, MemoryBackup
+
+    store = _safe_settings(args.settings, None)
+    runtime = store.to_runtime()
+    db_path = Path(args.db) if args.db else Path(runtime.core.data_dir) / "vespera_state.db"
+    directory = Path(args.directory) if args.directory else db_path.parent / "backups"
+    backup = MemoryBackup(db_path, directory, policy=BackupPolicy(keep=args.keep))
+
+    if args.action == "list":
+        entries = backup.entries()
+        if args.json:
+            _print_json([entry.as_payload() for entry in entries])
+            return 0
+        if not entries:
+            print(f"No backups in {directory}")
+            return 0
+        print(f"{'NAME':<46} {'BYTES':>10}  SHA256")
+        for entry in entries:
+            print(f"{entry.name:<46} {entry.bytes:>10}  {entry.sha256[:16]}")
+        print(f"\n{len(entries)} backup(s) in {directory}")
+        return 0
+
+    if args.action == "verify":
+        entries = backup.entries()
+        broken = [entry.name for entry in entries if not backup.verify(entry)]
+        if args.json:
+            _print_json({"checked": len(entries), "corrupt": broken})
+            return 1 if broken else 0
+        if not entries:
+            print(f"No backups in {directory}")
+            return 0
+        for name in broken:
+            print(f"CORRUPT  {name}", file=sys.stderr)
+        print(f"{len(entries) - len(broken)}/{len(entries)} backup(s) verified")
+        return 1 if broken else 0
+
+    if args.action == "restore":
+        if not args.name:
+            print("backup restore needs a name (see: vespera backup list)", file=sys.stderr)
+            return 2
+        try:
+            target = backup.restore(args.name)
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"Cannot restore {args.name}: {exc}", file=sys.stderr)
+            return 1
+        print(f"Restored {args.name} -> {target}")
+        return 0
+
+    try:
+        entry = backup.create(reason=args.reason, force=args.force)
+    except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if entry is None:
+        print("Skipped: a backup already exists inside the minimum interval (use --force).")
+        return 0
+    if args.json:
+        _print_json(entry.as_payload())
+        return 0
+    print(f"Backed up {entry.bytes} bytes to {entry.path}")
+    print(f"sha256 {entry.sha256}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # actions
 # ---------------------------------------------------------------------------
 def _cmd_actions(args: argparse.Namespace) -> int:
@@ -471,6 +540,22 @@ def build_parser() -> argparse.ArgumentParser:
     memory.add_argument("--json", action="store_true", help="machine-readable output")
     memory.add_argument("--settings", default=_DEFAULT_SETTINGS, help="settings override file")
     memory.set_defaults(handler=_cmd_memory)
+
+    backup = subparsers.add_parser(
+        "backup", help="snapshot, verify or restore the memory database"
+    )
+    backup.add_argument(
+        "action", nargs="?", default="create", choices=("create", "list", "verify", "restore")
+    )
+    backup.add_argument("name", nargs="?", default=None, help="backup name to restore")
+    backup.add_argument("--reason", default="manual", help="label stored in the file name")
+    backup.add_argument("--keep", type=int, default=7, help="how many snapshots to retain")
+    backup.add_argument("--force", action="store_true", help="ignore the minimum interval")
+    backup.add_argument("--db", default=None, help="database path")
+    backup.add_argument("--directory", default=None, help="backup directory")
+    backup.add_argument("--settings", default=_DEFAULT_SETTINGS, help="settings override file")
+    backup.add_argument("--json", action="store_true", help="machine-readable output")
+    backup.set_defaults(handler=_cmd_backup)
 
     simulate = subparsers.add_parser("simulate", help="run one offline persona turn")
     simulate.add_argument("--text", default=_DEFAULT_TEXT, help="user utterance")
